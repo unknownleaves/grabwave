@@ -28,6 +28,9 @@ check("redtube pornstar", K("https://www.redtube.com/pornstar/jane") == "listing
 check("generic /videos/models/NAME", K("https://bodgirls.com/videos/models/flirtygem/") == "listing:generic")
 check("generic single video page", K("https://bodgirls.com/videos/some-video-1/") == "")
 check("youtube channel untouched", K("https://www.youtube.com/channel/UCx") == "")
+check("pornzog model page", K("https://pornzog.com/models/jane/") == "listing:generic")
+check("pornzog channel page", K("https://pornzog.com/channels/some-channel/") == "listing:generic")
+check("pornzog single video", K("https://pornzog.com/video/12345/some-title/") == "")
 check("any-site /users/NAME", K("https://spankbang.com/playlist/12") == "listing:any")
 
 # --- page readers on made-up pages ---------------------------------------------------------

@@ -1,4 +1,7 @@
-Grabwave 2.30
+Grabwave 2.31
+
+New
+- More sites where a model or channel page can be downloaded in full.
 
 Fixed
 - "bad local file header ... yt-dlp.zip" errors: the background update of the video engine no longer overwrites the copy the running app is using. Each update is saved as a new file, a damaged one is skipped, and if the loaded engine turns out to be damaged Grabwave reloads it and retries the download by itself.
