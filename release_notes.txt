@@ -1,4 +1,9 @@
-Grabwave 2.31
+Grabwave 2.32
+
+Fixed
+- Picture quality on one more site is now checked after saving. The card shows the saved size and, if the site offers more, what it offers.
+
+(2.31 notes below)
 
 New
 - More sites where a model or channel page can be downloaded in full.

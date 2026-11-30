@@ -510,6 +510,7 @@ class Item:
         self._dom_html = ""
         self.info = ""         # picture size of the saved file, e.g. "1080p"
         self.route = ""        # which way the file was fetched (for the log)
+        self.offer = 0         # best picture height the site listed (Beeg), to compare with what was saved
         self.attempts = 0      # automatic second tries used
         self.retry_at = 0.0    # when the next automatic try starts
         self._pending = None  # result of looking for the videos on a collection page
@@ -808,16 +809,21 @@ def beeg_streams(url: str) -> list:
         out.append((int(mm.group(1)) if mm else 0, f"https://video.beeg.com/{str(uri).lstrip('/')}"))
     out.sort(key=lambda t: -t[0])
     LOG.info("beeg %s offers: %s | keys: %s", vid, [h for h, _ in out], list(res.keys())[:12])
+    real = {}
     for h, addr in out[:6]:  # what each playlist really is (for the log)
         try:
             t = _quick_get(addr, "https://beeg.com/")
             if "#EXT-X-STREAM-INF" in t:
                 hs = sorted({v for v in re.findall(r"RESOLUTION=\d+x(\d+)", t)}, key=int)
                 LOG.info("beeg %sp playlist: master, variants %s", h, hs)
+                if hs:
+                    real[addr] = int(hs[-1])
             else:
                 LOG.info("beeg %sp playlist: %d segments", h, t.count("#EXTINF"))
         except Exception as ex:  # noqa: BLE001
             LOG.info("beeg %sp playlist unreadable: %s", h, str(ex)[:100])
+    out = [(real.get(a, h), a) for h, a in out]  # trust what a master playlist really contains
+    out.sort(key=lambda t: -t[0])
     return out
 
 
@@ -840,6 +846,7 @@ def run_download(item: Item, cfg: Config) -> None:
         if streams and getattr(beeg_streams, "title", "") and (not item.title or item.title == item.url):
             item.title = beeg_streams.title
         cap = _quality_cap(item, cfg)
+        item.offer = max([t[0] for t in streams if not cap or not t[0] or t[0] <= cap] or [0])
         pick = [t for t in streams if not cap or not t[0] or t[0] <= cap] or streams
         for h, addr in pick[:3]:
             if item.stop.is_set():
@@ -1436,6 +1443,9 @@ def _worker(item: Item, cfg: Config) -> None:
             w, h, kbps, secs = probe_video(item.path)
             if h:
                 item.info = f"{h}p"
+                if item.offer and h < item.offer * 0.8:
+                    item.info = f"{h}p (site has {item.offer}p)"
+                    LOG.warning("beeg: saved %sp but the site lists %sp", h, item.offer)
             try:
                 size_mb = os.path.getsize(item.path) / 1048576
             except OSError:
