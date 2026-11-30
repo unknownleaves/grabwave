@@ -845,6 +845,16 @@ def run_download(item: Item, cfg: Config) -> None:
         except Exception as ex:  # noqa: BLE001
             LOG.info("beeg list failed: %s", str(ex)[:200])
             streams = []
+        if not streams:  # a captured file address: the page it came from knows every quality
+            for pg in (item.referer, item.alt_referer):
+                if pg and re.search(r"beeg\.com/(?:video/)?-?\d+", pg, re.I):
+                    try:
+                        streams = beeg_streams(pg)
+                    except Exception as ex:  # noqa: BLE001
+                        LOG.info("beeg page list failed: %s", str(ex)[:200])
+                    if streams:
+                        break
+        LOG.info("beeg: url=%s referer=%s -> %d qualities", url[:120], (item.referer or "")[:80], len(streams))
         if streams and getattr(beeg_streams, "title", "") and (not item.title or item.title == item.url):
             item.title = beeg_streams.title
         cap = _quality_cap(item, cfg)

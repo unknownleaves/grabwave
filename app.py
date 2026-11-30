@@ -25,7 +25,7 @@ import ui_extra as UI
 import licensing as LIC
 import updater as U
 
-VERSION = "2.33"
+VERSION = "2.34"
 
 try:  # the built-in browser needs Qt WebEngine (shipped with the PySide6 wheels)
     from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineScript, QWebEngineSettings
@@ -1515,6 +1515,8 @@ class MainWindow(QtWidgets.QMainWindow):
         referer = (info.get("referer") or "").strip()
         if referer and referer != url and media:  # direct media address: send the page that played it as Referer
             it.referer = referer
+        if media and page and "beeg." in page.lower():  # the page knows every quality of the video
+            it.referer = page
         alt = (info.get("alt") or "").strip()
         emb = (info.get("embed") or "").strip()
         if alt.lower().startswith(("http://", "https://")) and alt != url:

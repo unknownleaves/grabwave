@@ -1,4 +1,9 @@
-Grabwave 2.33
+Grabwave 2.34
+
+Fixed
+- Saving from the built-in browser on one more site now reads the page for the best available quality.
+
+(2.33 notes below)
 
 Fixed
 - A video saved from a captured file address that was a low-quality copy now looks for the larger versions first.
