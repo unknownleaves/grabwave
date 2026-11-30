@@ -791,6 +791,8 @@ def beeg_streams(url: str) -> list:
     """[(height, playlist address), ...] best first, from the site's own file list; [] if it isn't a Beeg video."""
     import json as _json
     m = re.search(r"beeg\.com/(?:video/)?-?(\d+)", url or "", re.I)
+    if not m or "video.beeg" in (url or "").lower():  # a captured file address: its name is the file number
+        m = re.search(r"/(\d{6,})(?:_[^/]*)?\.(?:mp4|m3u8)", url or "") or m
     if not m:
         return []
     vid = m.group(1)
@@ -868,6 +870,17 @@ def run_download(item: Item, cfg: Config) -> None:
                 if item.stop.is_set():
                     raise
         reset()
+        if "video.beeg" in url.lower() and not streams:  # a captured low-quality file: try the larger ones
+            up = upgrade_stream(url, "https://beeg.com/", _quality_cap(item, cfg))
+            if up != url:
+                item.route = "beeg file upgraded"
+                try:
+                    _download_once(item, cfg, up, "https://beeg.com/", True)
+                    return
+                except Exception:  # noqa: BLE001
+                    if item.stop.is_set():
+                        raise
+                reset()
     item.route = "page (yt-dlp)"
     try:
         _download_once(item, cfg, url, item.referer, False)

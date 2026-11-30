@@ -1,4 +1,9 @@
-Grabwave 2.32
+Grabwave 2.33
+
+Fixed
+- A video saved from a captured file address that was a low-quality copy now looks for the larger versions first.
+
+(2.32 notes below)
 
 Fixed
 - Picture quality on one more site is now checked after saving. The card shows the saved size and, if the site offers more, what it offers.
