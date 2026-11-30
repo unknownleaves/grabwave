@@ -1,4 +1,9 @@
-Grabwave 2.34
+Grabwave 2.35
+
+Fixed
+- Quality lookup on one site now also accepts addresses with a leading zero, and the card explains a low result.
+
+(2.34 notes below)
 
 Fixed
 - Saving from the built-in browser on one more site now reads the page for the best available quality.

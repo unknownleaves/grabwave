@@ -510,6 +510,7 @@ class Item:
         self._dom_html = ""
         self.info = ""         # picture size of the saved file, e.g. "1080p"
         self.route = ""        # which way the file was fetched (for the log)
+        self.beeg_note = ""    # what the Beeg quality lookup found (shown on the card)
         self.offer = 0         # best picture height the site listed (Beeg), to compare with what was saved
         self.attempts = 0      # automatic second tries used
         self.retry_at = 0.0    # when the next automatic try starts
@@ -796,8 +797,17 @@ def beeg_streams(url: str) -> list:
     if not m:
         return []
     vid = m.group(1)
-    d = _json.loads(_page_html(f"https://store.externulls.com/facts/file/{vid}", "https://beeg.com/",
-                               {"Accept": "application/json", "Origin": "https://beeg.com"}, 15))
+    d, last = None, None
+    for cand in dict.fromkeys([vid, vid.lstrip("0") or vid]):  # the page address may carry a leading zero
+        try:
+            d = _json.loads(_page_html(f"https://store.externulls.com/facts/file/{cand}", "https://beeg.com/",
+                                       {"Accept": "application/json", "Origin": "https://beeg.com"}, 15))
+            vid = cand
+            break
+        except Exception as ex:  # noqa: BLE001
+            last = ex
+    if d is None:
+        raise last or RuntimeError("no answer")
     res = (d.get("file") or {}).get("hls_resources") or {}
     if not res:  # older entries keep them on the first "fact"
         facts = [f for f in (d.get("fc_facts") or []) if isinstance(f, dict)]
@@ -840,10 +850,12 @@ def run_download(item: Item, cfg: Config) -> None:
     first = None
     url = _normalize_url(item.url)
     if item.kind == "download" and "beeg." in url.lower():  # read the site's own list of resolutions first
+        item.beeg_note = ""
         try:
             streams = beeg_streams(url)
         except Exception as ex:  # noqa: BLE001
             LOG.info("beeg list failed: %s", str(ex)[:200])
+            item.beeg_note = "list failed: " + str(ex)[:60]
             streams = []
         if not streams:  # a captured file address: the page it came from knows every quality
             for pg in (item.referer, item.alt_referer):
@@ -854,6 +866,10 @@ def run_download(item: Item, cfg: Config) -> None:
                         LOG.info("beeg page list failed: %s", str(ex)[:200])
                     if streams:
                         break
+        if streams:
+            item.beeg_note = "site lists " + "/".join(str(t[0]) for t in streams[:6])
+        elif not item.beeg_note:
+            item.beeg_note = "no qualities found"
         LOG.info("beeg: url=%s referer=%s -> %d qualities", url[:120], (item.referer or "")[:80], len(streams))
         if streams and getattr(beeg_streams, "title", "") and (not item.title or item.title == item.url):
             item.title = beeg_streams.title
@@ -1468,6 +1484,8 @@ def _worker(item: Item, cfg: Config) -> None:
                 item.info = f"{h}p"
                 if item.offer and h < item.offer * 0.8:
                     item.info = f"{h}p (site has {item.offer}p)"
+                if getattr(item, "beeg_note", "") and h < 700:
+                    item.info += f" [{item.beeg_note}; {item.route}]"
                     LOG.warning("beeg: saved %sp but the site lists %sp", h, item.offer)
             try:
                 size_mb = os.path.getsize(item.path) / 1048576
