@@ -829,7 +829,7 @@ def beeg_streams(url: str) -> list:
                     found.setdefault(f"{mh.group(1)}", o)
         walk(d)
         res = found
-    beeg_streams.shape = ",".join(list(d.keys())[:8]) + "|" + ",".join(list((d.get("file") or {}).keys())[:8])
+    beeg_streams.shape = _json.dumps(d)[:500]
     out = []
     for key, uri in res.items():
         if not uri:
@@ -886,7 +886,7 @@ def run_download(item: Item, cfg: Config) -> None:
         if streams:
             item.beeg_note = "site lists " + "/".join(str(t[0]) for t in streams[:6])
         elif not item.beeg_note:
-            item.beeg_note = "no qualities found " + getattr(beeg_streams, "shape", "")[:70]
+            item.beeg_note = "no qualities found " + getattr(beeg_streams, "shape", "")[:500]
         LOG.info("beeg: url=%s referer=%s -> %d qualities", url[:120], (item.referer or "")[:80], len(streams))
         if streams and getattr(beeg_streams, "title", "") and (not item.title or item.title == item.url):
             item.title = beeg_streams.title
@@ -923,7 +923,7 @@ def run_download(item: Item, cfg: Config) -> None:
                     except Exception as ex:  # noqa: BLE001
                         if item.stop.is_set():
                             raise
-                        item.beeg_note += "; page: " + str(ex)[:50]
+                        item.beeg_note += "; page: " + str(ex)[:300]
                     reset()
                     break
         if "video.beeg" in url.lower() and not streams:  # a captured low-quality file: try the larger ones

@@ -25,7 +25,7 @@ import ui_extra as UI
 import licensing as LIC
 import updater as U
 
-VERSION = "2.37"
+VERSION = "2.38"
 
 try:  # the built-in browser needs Qt WebEngine (shipped with the PySide6 wheels)
     from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineScript, QWebEngineSettings
@@ -1905,7 +1905,7 @@ class MainWindow(QtWidgets.QMainWindow):
         dlg.setWindowTitle("Details")
         dlg.resize(720, 360)
         lay = QtWidgets.QVBoxLayout(dlg)
-        t = QtWidgets.QPlainTextEdit(f"URL: {it.url}\nStatus: {it.status}\n{ver}\n\n{it.error or '(no error)'}")
+        t = QtWidgets.QPlainTextEdit(f"URL: {it.url}\nStatus: {it.status}\n{ver}\nRoute: {it.route or '?'}\nNote: {getattr(it, 'beeg_note', '') or '-'}\n\n{it.error or '(no error)'}")
         t.setReadOnly(True)
         lay.addWidget(t)
         b = QtWidgets.QPushButton("Copy")

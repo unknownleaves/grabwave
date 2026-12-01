@@ -1,4 +1,9 @@
-Grabwave 2.37
+Grabwave 2.38
+
+Fixed
+- The Details window now shows how a file was fetched.
+
+(2.37 notes below)
 
 Fixed
 - Quality lookup on one site reads a changed answer layout and falls back to the page itself for the best picture.
