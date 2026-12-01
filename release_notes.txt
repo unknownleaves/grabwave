@@ -1,4 +1,9 @@
-Grabwave 2.35
+Grabwave 2.36
+
+New
+- One more site where a model or channel page can be downloaded in full.
+
+(2.35 notes below)
 
 Fixed
 - Quality lookup on one site now also accepts addresses with a leading zero, and the card explains a low result.

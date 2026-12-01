@@ -31,6 +31,8 @@ check("youtube channel untouched", K("https://www.youtube.com/channel/UCx") == "
 check("pornzog model page", K("https://pornzog.com/models/jane/") == "listing:generic")
 check("pornzog channel page", K("https://pornzog.com/channels/some-channel/") == "listing:generic")
 check("pornzog single video", K("https://pornzog.com/video/12345/some-title/") == "")
+check("tubeorigin model page", K("https://tubeorigin.com/models/jane/") == "listing:generic")
+check("tubeorigin single video", K("https://tubeorigin.com/video/12345/some-title/") == "")
 check("any-site /users/NAME", K("https://spankbang.com/playlist/12") == "listing:any")
 
 # --- page readers on made-up pages ---------------------------------------------------------

@@ -1557,13 +1557,13 @@ def collection_kind(url: str) -> str:
             return "erome-profile"
     if host in ("redgifs.com", "www.redgifs.com") and len(parts) >= 2 and parts[0] == "users":
         return "redgifs-user"
-    if re.search(r"(^|\.)(?:xfree|bodgirls|balbums|pornzog)\.(?:com|st)$", host) and any(
+    if re.search(r"(^|\.)(?:xfree|bodgirls|balbums|pornzog|tubeorigin)\.(?:com|st)$", host) and any(
             x.lower() in ("models", "model", "pornstars", "pornstar", "channels", "channel", "creators", "users",
                           "profile", "profiles", "performers", "girls", "tags", "categories", "category", "album", "albums",
                           "gallery", "galleries", "a", "u")
             for x in parts[:-1] if True) and len(parts) >= 2:
         return "listing:generic"
-    if len(parts) == 1 and re.search(r"(^|\.)(?:xfree|bodgirls|balbums|pornzog)\.(?:com|st)$", host) and parts[0].lower() not in _VIDEO_WORDS \
+    if len(parts) == 1 and re.search(r"(^|\.)(?:xfree|bodgirls|balbums|pornzog|tubeorigin)\.(?:com|st)$", host) and parts[0].lower() not in _VIDEO_WORDS \
             and parts[0].lower() not in ("search", "tags", "categories", "login", "signup", "about", "terms", "privacy"):
         return "listing:generic"
     if len(parts) >= 2:
@@ -1571,7 +1571,7 @@ def collection_kind(url: str) -> str:
         if re.search(r"(^|\.)pornhub\.(com|org|net)$", host) and first in ("model", "pornstar", "users", "channels",
                                                                           "playlist"):
             return "listing:pornhub"
-        if re.search(r"(^|\.)(?:xfree|bodgirls|balbums|pornzog)\.(?:com|st)$", host) and first not in _VIDEO_WORDS:
+        if re.search(r"(^|\.)(?:xfree|bodgirls|balbums|pornzog|tubeorigin)\.(?:com|st)$", host) and first not in _VIDEO_WORDS:
             return "listing:generic"
         if re.search(r"(^|\.)redtube\.(com|net)$", host) and first in ("users", "pornstar", "channels", "channel",
                                                                      "playlist", "playlists"):
