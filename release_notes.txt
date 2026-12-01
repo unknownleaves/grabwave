@@ -1,4 +1,9 @@
-Grabwave 2.36
+Grabwave 2.37
+
+Fixed
+- Quality lookup on one site reads a changed answer layout and falls back to the page itself for the best picture.
+
+(2.36 notes below)
 
 New
 - One more site where a model or channel page can be downloaded in full.

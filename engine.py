@@ -813,6 +813,23 @@ def beeg_streams(url: str) -> list:
         facts = [f for f in (d.get("fc_facts") or []) if isinstance(f, dict)]
         if facts:
             res = (min(facts, key=lambda f: f.get("id") or 0).get("hls_resources")) or {}
+    if not res:  # the layout changed: gather every playlist-looking address anywhere in the answer
+        found = {}
+
+        def walk(o, k=""):
+            if isinstance(o, dict):
+                for kk, vv in o.items():
+                    walk(vv, str(kk))
+            elif isinstance(o, list):
+                for vv in o:
+                    walk(vv, k)
+            elif isinstance(o, str) and re.search(r"\.(?:m3u8|mp4)(?:$|\?)", o) and "/" in o:
+                mh = re.search(r"/(\d{3,4})p?/", o) or re.search(r"(\d{3,4})", k)
+                if mh:
+                    found.setdefault(f"{mh.group(1)}", o)
+        walk(d)
+        res = found
+    beeg_streams.shape = ",".join(list(d.keys())[:8]) + "|" + ",".join(list((d.get("file") or {}).keys())[:8])
     out = []
     for key, uri in res.items():
         if not uri:
@@ -869,7 +886,7 @@ def run_download(item: Item, cfg: Config) -> None:
         if streams:
             item.beeg_note = "site lists " + "/".join(str(t[0]) for t in streams[:6])
         elif not item.beeg_note:
-            item.beeg_note = "no qualities found"
+            item.beeg_note = "no qualities found " + getattr(beeg_streams, "shape", "")[:70]
         LOG.info("beeg: url=%s referer=%s -> %d qualities", url[:120], (item.referer or "")[:80], len(streams))
         if streams and getattr(beeg_streams, "title", "") and (not item.title or item.title == item.url):
             item.title = beeg_streams.title
@@ -896,6 +913,19 @@ def run_download(item: Item, cfg: Config) -> None:
                 if item.stop.is_set():
                     raise
         reset()
+        if not streams:  # the page itself: yt-dlp lists every quality and takes the best
+            for pg in (item.referer, item.alt_referer):
+                if pg and re.search(r"beeg\.com/(?:video/)?-?\d+", pg, re.I):
+                    item.route = "beeg page (yt-dlp)"
+                    try:
+                        _download_once(item, cfg, pg, "https://beeg.com/", False)
+                        return
+                    except Exception as ex:  # noqa: BLE001
+                        if item.stop.is_set():
+                            raise
+                        item.beeg_note += "; page: " + str(ex)[:50]
+                    reset()
+                    break
         if "video.beeg" in url.lower() and not streams:  # a captured low-quality file: try the larger ones
             up = upgrade_stream(url, "https://beeg.com/", _quality_cap(item, cfg))
             if up != url:
