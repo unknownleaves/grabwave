@@ -1,4 +1,9 @@
-Grabwave 2.39
+Grabwave 2.40
+
+Fixed
+- Files from a Bunkr folder that dropped partway now carry on where they stopped, switch connection method, and get a fresh address if the old one expired.
+
+(2.39 notes below)
 
 New
 - Paste the address of a Bunkr folder and every video and picture in it is downloaded into its own folder. Single Bunkr file pages work too.

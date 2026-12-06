@@ -1869,35 +1869,67 @@ def _save_direct(item: Item, cfg: Config, url: str, referer: str) -> None:
         k += 1
     tmp = config_dir() / "tmp" / f"{item.id}.part"
     tmp.parent.mkdir(parents=True, exist_ok=True)
-    hdr = {"User-Agent": browser_ua() or "Mozilla/5.0", "Referer": referer or url, "Accept": "*/*"}
     item.status = "Downloading"
-    last = None
-    for attempt in range(3):
+    tmp.unlink(missing_ok=True)
+    last, stalls, tries, t0, finished = None, 0, 0, time.time(), False
+    got0 = 0
+    while tries < 14:
+        tries += 1
+        have = tmp.stat().st_size if tmp.exists() else 0
+        hdr = {"User-Agent": browser_ua() or "Mozilla/5.0", "Referer": referer or url, "Accept": "*/*"}
+        if have:
+            hdr["Range"] = f"bytes={have}-"  # carry on where the dropped connection stopped
         try:
-            item.done = 0
-            t0 = time.time()
-            try:
-                from curl_cffi import requests as cr
-                r = cr.get(url, headers=hdr, impersonate="chrome", timeout=60, stream=True,
-                           proxies={"https": cfg.proxy, "http": cfg.proxy} if cfg.proxy else None)
-                if r.status_code >= 400:
-                    raise RuntimeError(f"HTTP {r.status_code}")
-                total, chunks, closer = int(r.headers.get("Content-Length") or 0), r.iter_content(chunk_size=262144), None
-            except ImportError:
+            if tries % 2:  # alternate between two ways of connecting; some file hosts cut one of them off
+                try:
+                    from curl_cffi import requests as cr
+                    r = cr.get(url, headers=hdr, impersonate="chrome", timeout=7200, stream=True,
+                               proxies={"https": cfg.proxy, "http": cfg.proxy} if cfg.proxy else None)
+                    code = r.status_code
+                    clen = int(r.headers.get("Content-Length") or 0)
+                    chunks = r.iter_content(chunk_size=262144) if code < 400 else iter(())
+                except ImportError:
+                    raise RuntimeError("curl_cffi missing")
+            else:
+                import urllib.error
                 import urllib.request
-                resp = urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=60)
-                total = int(resp.headers.get("Content-Length") or 0)
-                chunks = iter(lambda: resp.read(262144), b"")
-            item.total = total
-            with open(tmp, "wb") as f:
+                try:
+                    resp = urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=60)
+                    code, clen = resp.status, int(resp.headers.get("Content-Length") or 0)
+                    chunks = iter(lambda: resp.read(262144), b"")
+                except urllib.error.HTTPError as he:
+                    code, clen, chunks = he.code, 0, iter(())
+            if code in (403, 410) and referer and re.search(r"/a/", referer) and tries <= 2:
+                try:  # the address carries a time-limited token: ask the album for a fresh one
+                    _t, _e = _bunkr_entries(referer, cfg)
+                    want = (item.filename or "").lower()
+                    fresh = next((e["url"] for e in _e if e["filename"].lower() == want), "")
+                    if fresh and fresh != url:
+                        url = fresh
+                        continue
+                except Exception:  # noqa: BLE001
+                    pass
+            if code == 416 and have:  # already complete
+                finished = True
+                break
+            if code >= 400:
+                raise RuntimeError(f"HTTP {code}")
+            if code == 200 and have:  # the host ignored the resume request: start over
+                have = 0
+                tmp.unlink(missing_ok=True)
+            item.total = (have + clen) if clen else 0
+            item.done = have
+            before = have
+            with open(tmp, "ab" if have else "wb") as f:
                 for chunk in chunks:
                     if item.stop.is_set():
                         raise StopRequested()
                     f.write(chunk)
                     item.done += len(chunk)
-                    item.speed = item.done / max(0.5, time.time() - t0)
+                    item.speed = (item.done - got0) / max(0.5, time.time() - t0)
             if item.total and item.done < item.total:
                 raise RuntimeError("the connection dropped before the file was complete")
+            finished = True
             break
         except StopRequested:
             tmp.unlink(missing_ok=True)
@@ -1906,10 +1938,14 @@ def _save_direct(item: Item, cfg: Config, url: str, referer: str) -> None:
             last = ex
             if item.stop.is_set():
                 raise StopRequested()
-            time.sleep(2 + attempt * 3)
-    else:
+            now = tmp.stat().st_size if tmp.exists() else 0
+            stalls = 0 if now > have else stalls + 1
+            if stalls >= 4:
+                break
+            time.sleep(min(2 + stalls * 3, 15))
+    if not finished:
         tmp.unlink(missing_ok=True)
-        raise RuntimeError(f"Could not save the file: {str(last)[:200]}")
+        raise RuntimeError(f"Could not save the file: {str(last or 'too many dropped connections')[:200]}")
     if not tmp.exists() or tmp.stat().st_size < 200:
         tmp.unlink(missing_ok=True)
         raise RuntimeError("The file came back empty")
