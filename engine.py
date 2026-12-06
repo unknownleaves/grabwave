@@ -1714,14 +1714,31 @@ def _page_videos(h: str, url: str) -> list:
 def _erome_album(url: str) -> tuple[str, list]:
     """(album title, [entry, ...]) for one album page, own page reader."""
     h = _page_html(url, "https://www.erome.com/")
-    return _page_title(h), _page_videos(h, url)
+    return _page_title(h), _page_videos(h, url) + _erome_pictures(h, url)
+
+
+def _erome_pictures(h: str, url: str) -> list:
+    """The full-size pictures of an album page (not thumbnails, avatars or video posters)."""
+    out, seen = [], set()
+    q = "[\"']"
+    posters = set(re.findall(r"poster=" + q + "([^\"']+)", h))
+    pat = r"(?:data-src|src)=" + q + r"(https?://[^\"']+?\.(?:jpe?g|png|gif|webp))(?:\?[^\"']*)?" + q
+    for m in re.finditer(pat, h, re.I):
+        u = _html_unescape(m.group(1))
+        low = u.lower()
+        if "erome.com" not in low or u in posters or re.search(r"thumb|avatar|/p/|profile|logo|icon|cover", low):
+            continue
+        if u not in seen:
+            seen.add(u)
+            out.append({"url": u, "referer": url, "thumb": ""})
+    return out
 
 
 def _erome_profile_albums(url: str) -> tuple[str, list]:
     p = urlparse(url)
     name = [x for x in p.path.split("/") if x][0]
     albums, seen = [], set()
-    for page in range(1, 31):
+    for page in range(1, 61):
         sep = "&" if "?" in url else "?"
         h = _page_html(url if page == 1 else f"{url}{sep}page={page}", "https://www.erome.com/")
         found = [m.group(1) for m in re.finditer(r'href=["\'](?:https?://(?:www\.)?erome\.com)?/a/([A-Za-z0-9_-]+)', h)]
@@ -1730,7 +1747,7 @@ def _erome_profile_albums(url: str) -> tuple[str, list]:
             break
         seen.update(new)
         albums += new
-        if len(albums) >= 120:
+        if len(albums) >= 400:
             break
     return name, [f"https://www.erome.com/a/{a}" for a in albums]
 
@@ -1739,6 +1756,8 @@ def _erome_entries(url: str, cfg: Config) -> tuple[str, list]:
     kind = collection_kind(url)
     if kind == "erome-album":
         title, ents = _erome_album(url)
+        for i, e in enumerate(ents, 1):
+            e["filename"] = _safe_name(f"{title or 'album'} {i:02d}" if len(ents) > 1 else (title or "album"))
         return title, ents
     name, albums = _erome_profile_albums(url)
     ents = []

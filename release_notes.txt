@@ -1,4 +1,9 @@
-Grabwave 2.41
+Grabwave 2.42
+
+New
+- Erome albums and profiles now save the pictures as well as the videos, and larger profiles are read in full.
+
+(2.41 notes below)
 
 Fixed
 - Big Bunkr folders that are split over several pages are now read page by page, so every picture and video is found.
