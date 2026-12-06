@@ -866,6 +866,22 @@ def run_download(item: Item, cfg: Config) -> None:
 
     first = None
     url = _normalize_url(item.url)
+    if item.kind == "download" and re.search(r"(^|\.)bunkrr?\.[a-z]{2,}$", (urlparse(url).hostname or "").lower()) \
+            and re.match(r"/[fvi]/", urlparse(url).path or ""):  # one Bunkr file page: find its real address
+        try:
+            _t, _e = _bunkr_entries(url, cfg)
+        except Exception as ex:  # noqa: BLE001
+            raise RuntimeError(f"Could not read the Bunkr page: {str(ex)[:150]}")
+        if not _e:
+            raise RuntimeError("No file found on this Bunkr page")
+        item.referer = url
+        item.filename = item.filename or _e[0]["filename"]
+        url = _e[0]["url"]
+    if item.kind == "download" and ("bunkr" in (item.referer or "").lower()
+                                    or re.search(r"\.(?:jpe?g|png|gif|webp|avif)(?:\?|$)", url, re.I)):
+        item.route = "direct file"  # pictures, and files read from a Bunkr folder
+        _save_direct(item, cfg, url, item.referer)
+        return
     if item.kind == "download" and "beeg." in url.lower():  # read the site's own list of resolutions first
         item.beeg_note = ""
         try:
@@ -1585,6 +1601,8 @@ def collection_kind(url: str) -> str:
             return "erome-album"
         if len(parts) == 1 and parts[0].lower() not in _EROME_RESERVED:
             return "erome-profile"
+    if re.search(r"(^|\.)bunkrr?\.[a-z]{2,}$", host) and len(parts) >= 2 and parts[0].lower() == "a":
+        return "bunkr-album"  # a whole folder of videos and pictures
     if host in ("redgifs.com", "www.redgifs.com") and len(parts) >= 2 and parts[0] == "users":
         return "redgifs-user"
     if re.search(r"(^|\.)(?:xfree|bodgirls|balbums|pornzog|tubeorigin)\.(?:com|st)$", host) and any(
@@ -1800,6 +1818,105 @@ def _gdl_entries(url: str, cfg: Config) -> tuple[str, list]:
                 if len(ents) >= MAX_COLLECTION:
                     break
     return "", ents
+
+
+_MEDIA_EXT = ("mp4", "webm", "m4v", "mov", "mkv", "jpg", "jpeg", "png", "gif", "webp", "avif", "mp3", "m4a", "zip")
+
+
+def _bunkr_entries(url: str, cfg: Config) -> tuple[str, list]:
+    """Every file (videos and pictures) in a Bunkr album folder, read with gallery-dl."""
+    from gallery_dl import config as gconf, extractor as gext
+    gconf.clear()
+    ex = gext.find(url)
+    if ex is None:
+        return "", []
+    title, ents, names = "", [], {}
+    for msg in ex:
+        if not msg:
+            continue
+        if msg[0] == 2 and len(msg) >= 2 and isinstance(msg[1], dict) and not title:
+            kw = msg[1]
+            title = str(kw.get("album_name") or kw.get("album_id") or kw.get("title") or "")
+        elif msg[0] == 3 and len(msg) >= 3:
+            u, kw = msg[1], msg[2] or {}
+            ext = str(kw.get("extension") or u.split("?")[0].rsplit(".", 1)[-1]).lower()
+            if ext not in _MEDIA_EXT:
+                continue
+            base = _safe_name(str(kw.get("filename") or kw.get("name") or "")) or f"file{len(ents) + 1}"
+            n = names.get(base.lower(), 0)
+            names[base.lower()] = n + 1
+            if n:
+                base = f"{base} ({n})"
+            ents.append({"url": u, "referer": url, "thumb": "", "filename": base})
+            if len(ents) >= MAX_COLLECTION:
+                break
+    return title, ents
+
+
+def _save_direct(item: Item, cfg: Config, url: str, referer: str) -> None:
+    """Save a plain file (a picture, or a video file on a file host) straight from its address."""
+    outdir = Path(item.outdir or cfg.download_dir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    ext = url.split("?")[0].rsplit(".", 1)[-1].lower()
+    ext = ext if re.fullmatch(r"[a-z0-9]{2,5}", ext) else "bin"
+    base = re.sub(r"[^\w\-. ()]+", "_", (item.filename or item.title or url.split("?")[0].rsplit("/", 1)[-1]))[:120].strip() or "file"
+    if base.lower().endswith("." + ext):
+        base = base[:-(len(ext) + 1)]
+    out = outdir / f"{base}.{ext}"
+    k = 1
+    while out.exists():
+        out = outdir / f"{base} ({k}).{ext}"
+        k += 1
+    tmp = config_dir() / "tmp" / f"{item.id}.part"
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    hdr = {"User-Agent": browser_ua() or "Mozilla/5.0", "Referer": referer or url, "Accept": "*/*"}
+    item.status = "Downloading"
+    last = None
+    for attempt in range(3):
+        try:
+            item.done = 0
+            t0 = time.time()
+            try:
+                from curl_cffi import requests as cr
+                r = cr.get(url, headers=hdr, impersonate="chrome", timeout=60, stream=True,
+                           proxies={"https": cfg.proxy, "http": cfg.proxy} if cfg.proxy else None)
+                if r.status_code >= 400:
+                    raise RuntimeError(f"HTTP {r.status_code}")
+                total, chunks, closer = int(r.headers.get("Content-Length") or 0), r.iter_content(chunk_size=262144), None
+            except ImportError:
+                import urllib.request
+                resp = urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=60)
+                total = int(resp.headers.get("Content-Length") or 0)
+                chunks = iter(lambda: resp.read(262144), b"")
+            item.total = total
+            with open(tmp, "wb") as f:
+                for chunk in chunks:
+                    if item.stop.is_set():
+                        raise StopRequested()
+                    f.write(chunk)
+                    item.done += len(chunk)
+                    item.speed = item.done / max(0.5, time.time() - t0)
+            if item.total and item.done < item.total:
+                raise RuntimeError("the connection dropped before the file was complete")
+            break
+        except StopRequested:
+            tmp.unlink(missing_ok=True)
+            raise
+        except Exception as ex:  # noqa: BLE001
+            last = ex
+            if item.stop.is_set():
+                raise StopRequested()
+            time.sleep(2 + attempt * 3)
+    else:
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"Could not save the file: {str(last)[:200]}")
+    if not tmp.exists() or tmp.stat().st_size < 200:
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError("The file came back empty")
+    shutil.move(str(tmp), str(out))
+    item.path = str(out)
+    item.title = item.title if item.title and item.title != item.url else out.stem
+    item.total = item.done = out.stat().st_size
 
 
 def _listing_pages(url: str, site: str):
@@ -2029,6 +2146,7 @@ def expand_collection(url: str, cfg: Config) -> tuple[str, list]:
         return "", []
     routes = {"erome-album": [_erome_entries, _ytdlp_flat, _gdl_entries],
               "erome-profile": [_erome_entries, _ytdlp_flat, _gdl_entries],
+              "bunkr-album": [_bunkr_entries],
               "redgifs-user": [_redgifs_api, _ytdlp_flat, _gdl_entries]}.get(
         kind, [_ytdlp_flat, _listing_scrape, _gdl_entries])
     for fn in routes:

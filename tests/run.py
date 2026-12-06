@@ -33,6 +33,9 @@ check("pornzog channel page", K("https://pornzog.com/channels/some-channel/") ==
 check("pornzog single video", K("https://pornzog.com/video/12345/some-title/") == "")
 check("tubeorigin model page", K("https://tubeorigin.com/models/jane/") == "listing:generic")
 check("tubeorigin single video", K("https://tubeorigin.com/video/12345/some-title/") == "")
+check("bunkr album is a folder", K("https://bunkr.si/a/AbCdEf12") == "bunkr-album")
+check("bunkr other domain", K("https://bunkrr.su/a/xyz") == "bunkr-album")
+check("bunkr single file page", K("https://bunkr.si/f/abc") == "")
 check("any-site /users/NAME", K("https://spankbang.com/playlist/12") == "listing:any")
 
 # --- page readers on made-up pages ---------------------------------------------------------

@@ -1,4 +1,10 @@
-Grabwave 2.38
+Grabwave 2.39
+
+New
+- Paste the address of a Bunkr folder and every video and picture in it is downloaded into its own folder. Single Bunkr file pages work too.
+- Pictures can now be saved as well as videos.
+
+(2.38 notes below)
 
 Fixed
 - The Details window now shows how a file was fetched.
