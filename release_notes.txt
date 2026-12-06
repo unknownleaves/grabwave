@@ -1,4 +1,9 @@
-Grabwave 2.40
+Grabwave 2.41
+
+Fixed
+- Big Bunkr folders that are split over several pages are now read page by page, so every picture and video is found.
+
+(2.40 notes below)
 
 Fixed
 - Files from a Bunkr folder that dropped partway now carry on where they stopped, switch connection method, and get a fresh address if the old one expired.

@@ -1827,29 +1827,47 @@ def _bunkr_entries(url: str, cfg: Config) -> tuple[str, list]:
     """Every file (videos and pictures) in a Bunkr album folder, read with gallery-dl."""
     from gallery_dl import config as gconf, extractor as gext
     gconf.clear()
-    ex = gext.find(url)
-    if ex is None:
-        return "", []
-    title, ents, names = "", [], {}
-    for msg in ex:
-        if not msg:
-            continue
-        if msg[0] == 2 and len(msg) >= 2 and isinstance(msg[1], dict) and not title:
-            kw = msg[1]
-            title = str(kw.get("album_name") or kw.get("album_id") or kw.get("title") or "")
-        elif msg[0] == 3 and len(msg) >= 3:
-            u, kw = msg[1], msg[2] or {}
-            ext = str(kw.get("extension") or u.split("?")[0].rsplit(".", 1)[-1]).lower()
-            if ext not in _MEDIA_EXT:
+    title, ents, names, seen = "", [], {}, set()
+    for page in range(1, 80):  # a big folder is split over several pages: read them all
+        ex = gext.find(url)
+        if ex is None:
+            break
+        if page > 1:
+            orig = ex.request
+
+            def paged(u, _o=orig, _p=page, **kw):
+                if "/a/" in u and "page=" not in u:
+                    u += ("&" if "?" in u else "?") + f"page={_p}"
+                return _o(u, **kw)
+            ex.request = paged
+        fresh = 0
+        for msg in ex:
+            if not msg:
                 continue
-            base = _safe_name(str(kw.get("filename") or kw.get("name") or "")) or f"file{len(ents) + 1}"
-            n = names.get(base.lower(), 0)
-            names[base.lower()] = n + 1
-            if n:
-                base = f"{base} ({n})"
-            ents.append({"url": u, "referer": url, "thumb": "", "filename": base})
-            if len(ents) >= MAX_COLLECTION:
-                break
+            if msg[0] == 2 and len(msg) >= 2 and isinstance(msg[1], dict) and not title:
+                kw = msg[1]
+                title = str(kw.get("album_name") or kw.get("album_id") or kw.get("title") or "")
+            elif msg[0] == 3 and len(msg) >= 3:
+                u, kw = msg[1], msg[2] or {}
+                ext = str(kw.get("extension") or u.split("?")[0].rsplit(".", 1)[-1]).lower()
+                if ext not in _MEDIA_EXT:
+                    continue
+                key = str(kw.get("slug") or kw.get("id") or kw.get("name") or u.split("?")[0])
+                if key in seen:
+                    continue
+                seen.add(key)
+                fresh += 1
+                base = _safe_name(str(kw.get("filename") or kw.get("name") or "")) or f"file{len(ents) + 1}"
+                n = names.get(base.lower(), 0)
+                names[base.lower()] = n + 1
+                if n:
+                    base = f"{base} ({n})"
+                ents.append({"url": u, "referer": url, "thumb": "", "filename": base})
+                if len(ents) >= MAX_COLLECTION:
+                    return title, ents
+        LOG.info("bunkr %s page %d: %d new files", url, page, fresh)
+        if not fresh:
+            break
     return title, ents
 
 
