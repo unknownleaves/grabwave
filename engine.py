@@ -877,7 +877,7 @@ def run_download(item: Item, cfg: Config) -> None:
         item.referer = url
         item.filename = item.filename or _e[0]["filename"]
         url = _e[0]["url"]
-    if item.kind == "download" and ("bunkr" in (item.referer or "").lower()
+    if item.kind == "download" and ("bunkr" in (item.referer or "").lower() or "e-hentai" in (item.referer or "").lower()
                                     or re.search(r"\.(?:jpe?g|png|gif|webp|avif)(?:\?|$)", url, re.I)):
         item.route = "direct file"  # pictures, and files read from a Bunkr folder
         _save_direct(item, cfg, url, item.referer)
@@ -1601,6 +1601,8 @@ def collection_kind(url: str) -> str:
             return "erome-album"
         if len(parts) == 1 and parts[0].lower() not in _EROME_RESERVED:
             return "erome-profile"
+    if re.search(r"(^|\.)e-hentai\.org$", host) and len(parts) >= 3 and parts[0].lower() == "g" and parts[1].isdigit():
+        return "gallery"  # one gallery of pictures
     if re.search(r"(^|\.)bunkrr?\.[a-z]{2,}$", host) and len(parts) >= 2 and parts[0].lower() == "a":
         return "bunkr-album"  # a whole folder of videos and pictures
     if host in ("redgifs.com", "www.redgifs.com") and len(parts) >= 2 and parts[0] == "users":
@@ -1842,12 +1844,12 @@ def _gdl_entries(url: str, cfg: Config) -> tuple[str, list]:
 _MEDIA_EXT = ("mp4", "webm", "m4v", "mov", "mkv", "jpg", "jpeg", "png", "gif", "webp", "avif", "mp3", "m4a", "zip")
 
 
-def _bunkr_entries(url: str, cfg: Config) -> tuple[str, list]:
+def _bunkr_entries(url: str, cfg: Config, paged: bool = True) -> tuple[str, list]:
     """Every file (videos and pictures) in a Bunkr album folder, read with gallery-dl."""
     from gallery_dl import config as gconf, extractor as gext
     gconf.clear()
     title, ents, names, seen = "", [], {}, set()
-    for page in range(1, 80):  # a big folder is split over several pages: read them all
+    for page in range(1, 80 if paged else 2):  # a big folder is split over several pages: read them all
         ex = gext.find(url)
         if ex is None:
             break
@@ -1871,7 +1873,7 @@ def _bunkr_entries(url: str, cfg: Config) -> tuple[str, list]:
                 ext = str(kw.get("extension") or u.split("?")[0].rsplit(".", 1)[-1]).lower()
                 if ext not in _MEDIA_EXT:
                     continue
-                key = str(kw.get("slug") or kw.get("id") or kw.get("name") or u.split("?")[0])
+                key = str(kw.get("slug") or kw.get("id") or kw.get("num") or kw.get("name") or u.split("?")[0])
                 if key in seen:
                     continue
                 seen.add(key)
@@ -1888,6 +1890,14 @@ def _bunkr_entries(url: str, cfg: Config) -> tuple[str, list]:
         if not fresh:
             break
     return title, ents
+
+
+def _gallery_entries(url: str, cfg: Config) -> tuple[str, list]:
+    """Every picture of an image gallery (one gallery-dl pass, no paging of our own)."""
+    t, ents = _bunkr_entries(url, cfg, paged=False)
+    for e in ents:
+        e["referer"] = url
+    return t, ents
 
 
 def _save_direct(item: Item, cfg: Config, url: str, referer: str) -> None:
@@ -2220,6 +2230,7 @@ def expand_collection(url: str, cfg: Config) -> tuple[str, list]:
     routes = {"erome-album": [_erome_entries, _ytdlp_flat, _gdl_entries],
               "erome-profile": [_erome_entries, _ytdlp_flat, _gdl_entries],
               "bunkr-album": [_bunkr_entries],
+              "gallery": [_gallery_entries],
               "redgifs-user": [_redgifs_api, _ytdlp_flat, _gdl_entries]}.get(
         kind, [_ytdlp_flat, _listing_scrape, _gdl_entries])
     for fn in routes:

@@ -1,4 +1,9 @@
-Grabwave 2.42
+Grabwave 2.43
+
+New
+- Paste an e-hentai.org gallery address and every picture in it is saved into its own folder.
+
+(2.42 notes below)
 
 New
 - Erome albums and profiles now save the pictures as well as the videos, and larger profiles are read in full.
