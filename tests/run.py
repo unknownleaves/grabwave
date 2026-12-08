@@ -38,6 +38,8 @@ check("bunkr other domain", K("https://bunkrr.su/a/xyz") == "bunkr-album")
 check("bunkr single file page", K("https://bunkr.si/f/abc") == "")
 check("e-hentai gallery", K("https://e-hentai.org/g/123456/abcdef1234/") == "gallery")
 check("e-hentai front page", K("https://e-hentai.org/") == "")
+check("single tweet stays single", K("https://x.com/someone/status/123456") == "")
+check("blocked site is not a profile", K("https://coomer.su/onlyfans/user/abc") == "")
 check("any-site /users/NAME", K("https://spankbang.com/playlist/12") == "listing:any")
 
 # --- page readers on made-up pages ---------------------------------------------------------

@@ -1587,8 +1587,32 @@ _VIDEO_WORDS = {"video", "videos", "watch", "v", "view", "embed", "clip", "clips
                 "player", "gif", "gifs"}
 MAX_COLLECTION = 500
 
+# gallery-dl sites that are NOT offered as whole-profile downloads (collections of other people's leaked or re-posted
+# private content), and the kinds of address that are a person's page of pictures rather than one item
+_GDL_BLOCKED = {"coomerparty", "coomer", "kemonoparty", "kemono", "fapello", "simpcity", "thothub", "leakgallery",
+                "tindlik", "fansly", "onlyfans", "patreon", "pixeldrain", "gofile", "bunkr", "e-hentai", "exhentai",
+                "youtube", "tiktok", "twitch", "vimeo", "reddit", "erome", "redgifs"}
+_GDL_PROFILE = {"user", "profile", "artist", "creator", "gallery", "posts", "media", "timeline", "tweets", "photos",
+                "images", "pins", "board", "collection", "favorite", "favorites", "albums", "uploads", "pictures"}
+
 
 def collection_kind(url: str) -> str:
+    k = _collection_kind_base(url)
+    if k or not str(url).lower().startswith(("http://", "https://")):
+        return k
+    try:  # any other site that gallery-dl knows has a page of pictures for one person
+        from gallery_dl import extractor as gext
+        ex = gext.find(url)
+        if ex is not None and str(getattr(ex, "category", "")).lower() not in _GDL_BLOCKED \
+                and str(getattr(ex, "subcategory", "")).lower() in _GDL_PROFILE:
+            return "gdl-profile"
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+
+def _collection_kind_base(url: str) -> str:
     """Kind of list page this address is ("" = one video): album / profile / user / listing:<reader>."""
     try:
         p = urlparse(url)
@@ -1848,6 +1872,9 @@ def _bunkr_entries(url: str, cfg: Config, paged: bool = True) -> tuple[str, list
     """Every file (videos and pictures) in a Bunkr album folder, read with gallery-dl."""
     from gallery_dl import config as gconf, extractor as gext
     gconf.clear()
+    _cf = effective_cookie_file(cfg)
+    if _cf:
+        gconf.set(("extractor",), "cookies", _cf)
     title, ents, names, seen = "", [], {}, set()
     for page in range(1, 80 if paged else 2):  # a big folder is split over several pages: read them all
         ex = gext.find(url)
@@ -1867,9 +1894,12 @@ def _bunkr_entries(url: str, cfg: Config, paged: bool = True) -> tuple[str, list
                 continue
             if msg[0] == 2 and len(msg) >= 2 and isinstance(msg[1], dict) and not title:
                 kw = msg[1]
-                title = str(kw.get("album_name") or kw.get("album_id") or kw.get("title") or "")
+                title = next((str(kw[k]) for k in ("album_name", "title", "username", "user", "album_id", "gallery")
+                              if isinstance(kw.get(k), (str, int)) and kw.get(k)), "")
             elif msg[0] == 3 and len(msg) >= 3:
                 u, kw = msg[1], msg[2] or {}
+                if not str(u).lower().startswith(("http://", "https://")):
+                    continue
                 ext = str(kw.get("extension") or u.split("?")[0].rsplit(".", 1)[-1]).lower()
                 if ext not in _MEDIA_EXT:
                     continue
@@ -2231,6 +2261,7 @@ def expand_collection(url: str, cfg: Config) -> tuple[str, list]:
               "erome-profile": [_erome_entries, _ytdlp_flat, _gdl_entries],
               "bunkr-album": [_bunkr_entries],
               "gallery": [_gallery_entries],
+              "gdl-profile": [_gallery_entries],
               "redgifs-user": [_redgifs_api, _ytdlp_flat, _gdl_entries]}.get(
         kind, [_ytdlp_flat, _listing_scrape, _gdl_entries])
     for fn in routes:

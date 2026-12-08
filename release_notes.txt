@@ -1,4 +1,9 @@
-Grabwave 2.43
+Grabwave 2.44
+
+New
+- Paste a person's profile or gallery address from many picture sites (Instagram, X, Pixiv, DeviantArt, Flickr and more) and all of their pictures and videos are saved into one folder.
+
+(2.43 notes below)
 
 New
 - Paste an e-hentai.org gallery address and every picture in it is saved into its own folder.
