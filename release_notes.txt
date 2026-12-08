@@ -1,4 +1,9 @@
-Grabwave 2.44
+Grabwave 2.45
+
+New
+- Paste a mangadistrict.com series or chapter address and the page pictures of every chapter are saved in reading order into one folder.
+
+(2.44 notes below)
 
 New
 - Paste a person's profile or gallery address from many picture sites (Instagram, X, Pixiv, DeviantArt, Flickr and more) and all of their pictures and videos are saved into one folder.

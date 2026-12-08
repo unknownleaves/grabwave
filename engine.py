@@ -1585,7 +1585,7 @@ _EROME_RESERVED = {"a", "explore", "search", "user", "upload", "feed", "popular"
                    "models", "profile", "settings", "messages", "notifications", "favorites", "following"}
 _VIDEO_WORDS = {"video", "videos", "watch", "v", "view", "embed", "clip", "clips", "movie", "movies", "play",
                 "player", "gif", "gifs"}
-MAX_COLLECTION = 500
+MAX_COLLECTION = 3000
 
 # gallery-dl sites that are NOT offered as whole-profile downloads (collections of other people's leaked or re-posted
 # private content), and the kinds of address that are a person's page of pictures rather than one item
@@ -1625,6 +1625,8 @@ def _collection_kind_base(url: str) -> str:
             return "erome-album"
         if len(parts) == 1 and parts[0].lower() not in _EROME_RESERVED:
             return "erome-profile"
+    if re.search(r"(^|\.)mangadistrict\.com$", host) and parts and parts[0].lower() in ("title", "series", "manga", "webtoon", "read"):
+        return "manga" if len(parts) >= 2 else ""
     if re.search(r"(^|\.)e-hentai\.org$", host) and len(parts) >= 3 and parts[0].lower() == "g" and parts[1].isdigit():
         return "gallery"  # one gallery of pictures
     if re.search(r"(^|\.)bunkrr?\.[a-z]{2,}$", host) and len(parts) >= 2 and parts[0].lower() == "a":
@@ -1918,6 +1920,69 @@ def _bunkr_entries(url: str, cfg: Config, paged: bool = True) -> tuple[str, list
                     return title, ents
         LOG.info("bunkr %s page %d: %d new files", url, page, fresh)
         if not fresh:
+            break
+    return title, ents
+
+
+def _manga_images(h: str, url: str) -> list:
+    """The page pictures of one chapter (reading area of a Madara-style manga site)."""
+    seen, out = set(), []
+    area = re.search(r'class=["\'][^"\']*reading-content[^"\']*["\'][^>]*>(.*?)(?:</div>\s*</div>\s*<(?:div|nav)|$)', h, re.S | re.I)
+    chunk = area.group(1) if area else h
+    for m in re.finditer(r"<img\b([^>]*)>", chunk, re.I):
+        a = m.group(1)
+        src = re.search(r"(?:data-src|data-lazy-src|data-original|src)\s*=\s*[\"']\s*([^\"']+?)\s*[\"']", a, re.I)
+        for mm in re.finditer(r"(?:data-src|data-lazy-src|data-original|src)\s*=\s*[\"']\s*([^\"']+?)\s*[\"']", a, re.I):
+            u = urljoin(url, _html_unescape(mm.group(1)))
+            if re.search(r"\.(?:jpe?g|png|webp|gif|avif)(?:\?|$)", u, re.I) and not re.search(r"logo|icon|avatar|banner|loading|placeholder", u, re.I):
+                if u not in seen:
+                    seen.add(u)
+                    out.append(u)
+                break
+    return out
+
+
+def _manga_entries(url: str, cfg: Config) -> tuple[str, list]:
+    """A manga series (every chapter) or one chapter -> its page pictures, in reading order."""
+    p = urlparse(url)
+    base = f"{p.scheme}://{p.netloc}"
+    parts = [x for x in p.path.split("/") if x]
+    h = _page_html(url, base + "/")
+    title = _page_title(h)
+    series = bool(len(parts) <= 2)
+    chapters = []
+    if series:
+        pat = r'href=["\'](' + re.escape(base) + r'/[^"\']*?/' + re.escape(parts[-1]) + r'/[^"\'/]*(?:chapter|ch)[^"\'/]*/?)["\']'
+        found = re.findall(pat, h, re.I)
+        if not found:  # the chapter list is loaded separately on these sites
+            try:
+                from curl_cffi import requests as cr
+                r = cr.post(url.rstrip("/") + "/ajax/chapters/", headers={"Referer": url, "X-Requested-With": "XMLHttpRequest"},
+                            impersonate="chrome", timeout=30)
+                found = re.findall(pat, r.text, re.I)
+            except Exception as ex:  # noqa: BLE001
+                LOG.info("manga chapter list failed: %s", str(ex)[:150])
+        chapters = list(dict.fromkeys(found))
+        def num(u):
+            m = re.search(r"(\d+(?:[.-]\d+)?)/?$", u)
+            return float(m.group(1).replace("-", ".")) if m else 0.0
+        chapters.sort(key=num)
+        title = re.sub(r"\s*[-|–].*$", "", title).strip() or parts[-1].replace("-", " ")
+    else:
+        chapters = [url]
+        title = re.sub(r"\s*[-|–].*$", "", title).strip() or parts[-2].replace("-", " ")
+    ents = []
+    for ci, ch in enumerate(chapters, 1):
+        try:
+            ph = h if ch == url else _page_html(ch, url)
+            imgs = _manga_images(ph, ch)
+        except Exception as ex:  # noqa: BLE001
+            LOG.info("manga chapter failed %s: %s", ch, str(ex)[:120])
+            continue
+        label = (re.search(r"([^/]+)/?$", ch).group(1)).replace("-", " ").title()
+        for i, u in enumerate(imgs, 1):
+            ents.append({"url": u, "referer": ch, "thumb": "", "filename": _safe_name(f"{ci:03d} {label} {i:03d}")})
+        if len(ents) >= MAX_COLLECTION:
             break
     return title, ents
 
@@ -2261,6 +2326,7 @@ def expand_collection(url: str, cfg: Config) -> tuple[str, list]:
               "erome-profile": [_erome_entries, _ytdlp_flat, _gdl_entries],
               "bunkr-album": [_bunkr_entries],
               "gallery": [_gallery_entries],
+              "manga": [_manga_entries],
               "gdl-profile": [_gallery_entries],
               "redgifs-user": [_redgifs_api, _ytdlp_flat, _gdl_entries]}.get(
         kind, [_ytdlp_flat, _listing_scrape, _gdl_entries])
