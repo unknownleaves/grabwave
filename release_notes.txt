@@ -1,4 +1,9 @@
-Grabwave 2.45
+Grabwave 2.46
+
+Fixed
+- Live rooms that block the first lookup (HTTP 418) are now read from the room page and through a second reader before giving up.
+
+(2.45 notes below)
 
 New
 - Paste a mangadistrict.com series or chapter address and the page pictures of every chapter are saved in reading order into one folder.

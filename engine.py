@@ -1335,6 +1335,20 @@ def run_live_streamlink(item: Item, cfg: Config) -> None:
                             stream = streams.get(cfg.live_quality) or streams.get("best")
                     except Exception:
                         pass
+                # 3) yt-dlp's own room reader (kept up to date by the engine update)
+                if stream is None and "chaturbate" in item.url.lower():
+                    try:
+                        import yt_dlp
+                        o = _common_ydl_opts(cfg, True, "")
+                        o.update({"skip_download": True})
+                        with yt_dlp.YoutubeDL(o) as ydl:
+                            inf = ydl.extract_info(item.url, download=False)
+                        fm = [f for f in (inf.get("formats") or []) if f.get("url")]
+                        if fm:
+                            best = max(fm, key=lambda f: (f.get("height") or 0, f.get("tbr") or 0))
+                            stream = _open_alt_hls(sl, best.get("manifest_url") or best["url"], item.url, cfg.live_quality)
+                    except Exception as e3:  # noqa: BLE001
+                        LOG.info("live room reader (yt-dlp) failed: %s", str(e3)[:150])
                 if stream is None and not item.alt_url:
                     item.error = ("The site refused Grabwave's direct lookup (HTTP 418 means it blocks automated "
                                   "requests).\n\nGrabwave is now opening the room page itself, like a browser, to "
@@ -3063,17 +3077,42 @@ def _cam_get_json(resp, what: str) -> dict:
         raise RuntimeError(f"{what}: response was not JSON (probably a challenge page): {resp.text[:160]!r}")
 
 
+def _chaturbate_page(http, url: str) -> list[str]:
+    """Read the stream address straight out of the room page (the page carries the room's details as JSON)."""
+    user = cam_username(url)
+    r = http.get(f"https://chaturbate.com/{user}/", headers={"Accept": "text/html,application/xhtml+xml",
+                                                             "Accept-Language": "en-US,en;q=0.9"})
+    if r.status_code != 200:
+        raise RuntimeError(f"Room page: HTTP {r.status_code}")
+    t = r.text.replace("\\u0022", '"').replace("\\u002D", "-").replace("\\/", "/").replace("\\u0026", "&")
+    m = re.search(r'hls_source"?\s*:\s*"(https?://[^"\s]+?\.m3u8[^"\s]*)"', t)
+    if m:
+        return [m.group(1)]
+    st = re.search(r'room_status"?\s*:\s*"(\w+)"', t)
+    raise CamOffline(st.group(1) if st else "no stream address on the page")
+
+
 def _chaturbate(http, url: str) -> list[str]:
     user = cam_username(url)
     tok = uuid.uuid4().hex.upper()[:32]
-    r = http.post(
-        "https://chaturbate.com/get_edge_hls_url_ajax/",
-        data={"room_slug": user, "bandwidth": "high"},
-        headers={"X-CSRFToken": tok, "X-Requested-With": "XMLHttpRequest",
-                 "Referer": f"https://chaturbate.com/{user}/"},
-        cookies={"csrftoken": tok},
-    )
-    d = _cam_get_json(r, "Live-room API")
+    try:
+        r = http.post(
+            "https://chaturbate.com/get_edge_hls_url_ajax/",
+            data={"room_slug": user, "bandwidth": "high"},
+            headers={"X-CSRFToken": tok, "X-Requested-With": "XMLHttpRequest",
+                     "Referer": f"https://chaturbate.com/{user}/"},
+            cookies={"csrftoken": tok},
+        )
+        d = _cam_get_json(r, "Live-room API")
+    except CamOffline:
+        raise
+    except Exception as first:  # noqa: BLE001  (e.g. HTTP 418): read the room page instead
+        try:
+            return _chaturbate_page(http, url)
+        except CamOffline:
+            raise
+        except Exception as second:  # noqa: BLE001
+            raise RuntimeError(f"{first}; room page: {second}")
     status = str(d.get("room_status", "unknown"))
     if d.get("success") and status == "public" and d.get("url"):
         return [d["url"]]
