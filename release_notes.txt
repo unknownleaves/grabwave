@@ -1,4 +1,9 @@
-Grabwave 2.46
+Grabwave 2.47
+
+New
+- One more site where a profile page can be downloaded in full.
+
+(2.46 notes below)
 
 Fixed
 - Live rooms that block the first lookup (HTTP 418) are now read from the room page and through a second reader before giving up.
