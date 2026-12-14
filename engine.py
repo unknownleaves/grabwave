@@ -1383,13 +1383,16 @@ def run_live_streamlink(item: Item, cfg: Config) -> None:
     item.done = 0
 
     fd = stream.open()
+    read_err = ""
     last_t, last_b = time.time(), 0
     try:
         with open(ts_path, "wb") as f:
             while not item.stop.is_set():
                 try:
                     data = fd.read(1 << 16)
-                except OSError:
+                except OSError as oe:
+                    read_err = str(oe)[:150]
+                    LOG.info("recording read stopped: %s", read_err)
                     break
                 if not data:
                     break
@@ -1410,7 +1413,7 @@ def run_live_streamlink(item: Item, cfg: Config) -> None:
             pass
     if item.done == 0:
         ts_path.unlink(missing_ok=True)
-        raise RuntimeError("Stream opened but no data was received")
+        raise RuntimeError("Stream opened but no data was received" + (f" ({read_err})" if read_err else ""))
     _finalize_recording(item, cfg, ts_path)
 
 
@@ -3171,6 +3174,23 @@ def _cam_pick(streams: dict, quality: str):
     return streams[ordered[0] if quality == "worst" else ordered[-1]]
 
 
+def _cam_works(stream) -> bool:
+    """True if the first bytes of this stream can really be read."""
+    fd = None
+    try:
+        fd = stream.open()
+        return bool(fd.read(4096))
+    except Exception as e:  # noqa: BLE001
+        LOG.info("cam stream test failed: %s", str(e)[:150])
+        return False
+    finally:
+        try:
+            if fd:
+                fd.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def cam_open_stream(sl, url: str, quality: str = "best", browser: str = "", cookie_file: str = ""):
     """Return a streamlink Stream for a public room, or raise CamOffline / RuntimeError."""
     from streamlink.stream.hls import HLSStream
@@ -3178,14 +3198,22 @@ def cam_open_stream(sl, url: str, quality: str = "best", browser: str = "", cook
     site = cam_detect(url)
     http = CamHttp(sl, browser, site or "", cookie_file)
     cands = CAM_SITES[site][1](http, url)
-    headers = {"Referer": url, "User-Agent": CAM_UA}
+    _pu = urlparse(url)
+    headers = {"Referer": url, "User-Agent": browser_ua() or CAM_UA, "Origin": f"{_pu.scheme}://{_pu.netloc}"}
     sl.set_option("http-headers", headers)
     last = None
     for c in cands:
         try:
             streams = HLSStream.parse_variant_playlist(sl, c, headers=headers)
             if streams:
-                return _cam_pick(dict(streams), quality)
+                d = dict(streams)
+                first = _cam_pick(d, quality)
+                if _cam_works(first):
+                    return first
+                for alt in sorted(d.values(), key=lambda x: 0 if x is first else 1)[1:]:  # another quality that delivers
+                    if _cam_works(alt):
+                        return alt
+                raise RuntimeError("the stream list opened but no quality delivers data")
             return HLSStream(sl, c, headers=headers)
         except Exception as e:
             last = e
