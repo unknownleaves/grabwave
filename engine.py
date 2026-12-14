@@ -1335,23 +1335,24 @@ def run_live_streamlink(item: Item, cfg: Config) -> None:
                             stream = streams.get(cfg.live_quality) or streams.get("best")
                     except Exception:
                         pass
-                # 3) yt-dlp's own room reader (kept up to date by the engine update)
-                if stream is None and "chaturbate" in item.url.lower():
+                # 3) yt-dlp records the room itself, connecting like Chrome (the video chunks are often refused
+                #    to other connection types even when the playlist opens)
+                if stream is None and cam_detect(item.url) == "chaturbate":
                     try:
-                        import yt_dlp
-                        o = _common_ydl_opts(cfg, True, "")
-                        o.update({"skip_download": True})
-                        with yt_dlp.YoutubeDL(o) as ydl:
-                            inf = ydl.extract_info(item.url, download=False)
-                        fm = [f for f in (inf.get("formats") or []) if f.get("url")]
-                        if fm:
-                            best = max(fm, key=lambda f: (f.get("height") or 0, f.get("tbr") or 0))
-                            stream = _open_alt_hls(sl, best.get("manifest_url") or best["url"], item.url, cfg.live_quality)
+                        item.status = "Recording"
+                        run_live_ytdlp(item, cfg)
+                        if item.done > 0 or item.stop.is_set():
+                            return
+                        why = "room not live yet"
+                    except StopRequested:
+                        raise
                     except Exception as e3:  # noqa: BLE001
-                        LOG.info("live room reader (yt-dlp) failed: %s", str(e3)[:150])
+                        LOG.info("live room reader (yt-dlp) stopped: %s", str(e3)[:200])
+                        why = f"offline or blocked: {str(e3)[:60]}"
+                    item.status = "Waiting"
                 if stream is None and not item.alt_url:
-                    item.error = ("The site refused Grabwave's direct lookup (HTTP 418 means it blocks automated "
-                                  "requests).\n\nGrabwave is now opening the room page itself, like a browser, to "
+                    item.error = (f"The site refused Grabwave's direct lookup ({str(e)[:120]}; HTTP 418 means it blocks "
+                                  "automated requests).\n\nGrabwave is now opening the room page itself, like a browser, to "
                                   "pick up the stream address, and tries again every 90 seconds while the room is "
                                   "offline. If it never starts: open the room in the Browse tab, sign in if the "
                                   "site asks, then click the download button (top right of the browser bar).")

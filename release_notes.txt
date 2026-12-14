@@ -1,4 +1,9 @@
-Grabwave 2.48
+Grabwave 2.49
+
+Fixed
+- Live rooms whose video chunks are refused to the normal recorder are now recorded through a Chrome-like connection, and the message shows the real reason.
+
+(2.48 notes below)
 
 Fixed
 - Live recordings that opened but received nothing now send the full browser headers, test each quality until one delivers data, and report why a read stopped.

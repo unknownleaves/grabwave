@@ -25,7 +25,7 @@ import ui_extra as UI
 import licensing as LIC
 import updater as U
 
-VERSION = "2.48"
+VERSION = "2.49"
 
 try:  # the built-in browser needs Qt WebEngine (shipped with the PySide6 wheels)
     from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineScript, QWebEngineSettings
@@ -1361,7 +1361,7 @@ class MainWindow(QtWidgets.QMainWindow):
         because a room only loads its stream once it is live."""
         import time as _t
         from urllib.parse import urlparse
-        if not HAVE_WEB or it.alt_url or "418" not in (it.error or ""):
+        if not HAVE_WEB or it.alt_url or "opening the room page itself" not in (it.error or ""):
             return
         if not it.url.lower().startswith(("http://", "https://")) or is_blocked_host(it.url):
             return
