@@ -95,9 +95,17 @@ def check(current: str, url: str = "", proxy: str = "") -> dict | None:
 
 def download(entry: dict, progress=None, cancel: threading.Event | None = None, proxy: str = "") -> Path:
     """Download the installer to a temporary folder and verify its fingerprint."""
-    folder = Path(tempfile.gettempdir()) / "grabwave-update"
-    shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True, exist_ok=True)
+    import uuid
+    root = Path(tempfile.gettempdir()) / "grabwave-update"
+    shutil.rmtree(root, ignore_errors=True)  # best effort: a leftover file that is still locked is simply skipped
+    folder = root / uuid.uuid4().hex[:8]  # a fresh folder every time, so a locked old installer can't block this one
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / ".w").write_bytes(b"")
+        (folder / ".w").unlink()
+    except OSError:  # the temp folder isn't writable: use one inside the user's home instead
+        folder = Path.home() / ".grabwave-update" / uuid.uuid4().hex[:8]
+        folder.mkdir(parents=True, exist_ok=True)
     name = entry["url"].split("?")[0].rsplit("/", 1)[-1] or "update"
     dest = folder / name
     req = urllib.request.Request(entry["url"], headers={"User-Agent": UA})

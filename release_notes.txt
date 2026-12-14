@@ -1,4 +1,9 @@
-Grabwave 2.49
+Grabwave 2.50
+
+Fixed
+- Updating no longer fails with "Permission denied" when an earlier update file is still locked; each update downloads into a fresh folder.
+
+(2.49 notes below)
 
 Fixed
 - Live rooms whose video chunks are refused to the normal recorder are now recorded through a Chrome-like connection, and the message shows the real reason.
