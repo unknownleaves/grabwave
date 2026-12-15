@@ -1,4 +1,9 @@
-Grabwave 2.50
+Grabwave 2.51
+
+Fixed
+- Live rooms whose servers refuse the normal recorder (HTTP 418) are now recorded by Grabwave itself through a Chrome-like connection.
+
+(2.50 notes below)
 
 Fixed
 - Updating no longer fails with "Permission denied" when an earlier update file is still locked; each update downloads into a fresh folder.

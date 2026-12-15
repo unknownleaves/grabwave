@@ -1301,6 +1301,99 @@ def _open_alt_hls(sl, url: str, referer: str, quality: str):
     return HLSStream(sl, url, headers=headers)
 
 
+def _record_hls_curl(item: Item, cfg: Config, master: str, referer: str) -> None:
+    """Record a live HLS stream, fetching every playlist and chunk through a Chrome-like connection.
+    (Some sites refuse the usual recorder's connection with HTTP 418 but serve a real browser.)"""
+    from curl_cffi import requests as cr
+    from urllib.parse import urljoin, urlparse as _up
+    pu = _up(referer)
+    hdr = {"Referer": referer, "Origin": f"{pu.scheme}://{pu.netloc}", "Accept": "*/*"}
+    ses = cr.Session(impersonate="chrome")
+    if cfg.proxy:
+        ses.proxies = {"http": cfg.proxy, "https": cfg.proxy}
+
+    def get(u):
+        r = ses.get(u, headers=hdr, timeout=20)
+        if r.status_code >= 400:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        return r
+
+    r = get(master)
+    text = r.text
+    media = master
+    if "#EXT-X-STREAM-INF" in text:  # a list of qualities: take the one asked for (best by default)
+        vs, lines = [], text.splitlines()
+        for i, ln in enumerate(lines):
+            if ln.startswith("#EXT-X-STREAM-INF"):
+                bw = re.search(r"BANDWIDTH=(\d+)", ln)
+                nxt = next((x for x in lines[i + 1:] if x.strip() and not x.startswith("#")), "")
+                if nxt:
+                    vs.append((int(bw.group(1)) if bw else 0, urljoin(master, nxt.strip())))
+        vs.sort()
+        media = (vs[0] if cfg.live_quality == "worst" else vs[-1])[1]
+    outdir = Path(item.outdir or cfg.live_dir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    ts_path = outdir / f"{_channel_name(item.url)}_{time.strftime('%Y%m%d_%H%M%S')}.ts"
+    seen: set[str] = set()
+    init_done, errors, last_t, last_b = False, 0, time.time(), 0
+    item.title, item.path = ts_path.stem, str(ts_path)
+    item.status, item.started, item.done = "Recording", time.time(), 0
+    with open(ts_path, "wb") as f:
+        while not item.stop.is_set():
+            try:
+                pl = get(media).text
+                errors = 0
+            except Exception as ex:  # noqa: BLE001
+                errors += 1
+                if errors == 1 and item.done == 0 and not seen:
+                    raise RuntimeError(f"playlist: {str(ex)[:80]}")
+                if errors >= 8:
+                    break
+                time.sleep(2)
+                continue
+            lines = pl.splitlines()
+            if not init_done:
+                mp = re.search(r'#EXT-X-MAP:URI="([^"]+)"', pl)
+                if mp:
+                    f.write(get(urljoin(media, mp.group(1))).content)
+                init_done = True
+            target = float((re.search(r"#EXT-X-TARGETDURATION:(\d+)", pl) or [0, 4])[1])
+            fresh = 0
+            for ln in lines:
+                if not ln.strip() or ln.startswith("#"):
+                    continue
+                u = urljoin(media, ln.strip())
+                key = u.split("?")[0]
+                if key in seen:
+                    continue
+                seen.add(key)
+                try:
+                    data = get(u).content
+                except Exception:  # noqa: BLE001
+                    continue
+                f.write(data)
+                item.done += len(data)
+                fresh += 1
+                now = time.time()
+                if now - last_t >= 1.0:
+                    item.speed, last_t, last_b = (item.done - last_b) / (now - last_t), now, item.done
+                if item.stop.is_set() or (item.limit_min and now - item.started >= item.limit_min * 60) \
+                        or (item.limit_mb and item.done >= item.limit_mb * 1048576):
+                    break
+            if "#EXT-X-ENDLIST" in pl:
+                break
+            if item.limit_min and time.time() - item.started >= item.limit_min * 60:
+                break
+            if item.limit_mb and item.done >= item.limit_mb * 1048576:
+                break
+            if not fresh:
+                time.sleep(max(1.0, target / 2))
+    if item.done == 0:
+        ts_path.unlink(missing_ok=True)
+        raise RuntimeError("no data came through")
+    _finalize_recording(item, cfg, ts_path)
+
+
 def run_live_streamlink(item: Item, cfg: Config) -> None:
     from streamlink import Streamlink
     from streamlink.exceptions import NoPluginError, PluginError
@@ -1335,6 +1428,23 @@ def run_live_streamlink(item: Item, cfg: Config) -> None:
                             stream = streams.get(cfg.live_quality) or streams.get("best")
                     except Exception:
                         pass
+                # 2b) fetch the playlist and chunks through a Chrome-like connection ourselves
+                if stream is None:
+                    try:
+                        _h = CamHttp(sl, cfg.cookies_browser, cam_detect(item.url) or "", cookie_file)
+                        _c = CAM_SITES[cam_detect(item.url)][1](_h, item.url)
+                        if _c:
+                            item.status = "Recording"
+                            _record_hls_curl(item, cfg, _c[0], item.url)
+                            return
+                    except StopRequested:
+                        raise
+                    except CamOffline as eo:
+                        why = f"offline/not public: {eo}"
+                    except Exception as e4:  # noqa: BLE001
+                        LOG.info("chrome-like recorder stopped: %s", str(e4)[:200])
+                        why = f"blocked: {str(e4)[:60]}"
+                    item.status = "Waiting"
                 # 3) yt-dlp records the room itself, connecting like Chrome (the video chunks are often refused
                 #    to other connection types even when the playlist opens)
                 if stream is None and cam_detect(item.url) == "chaturbate":
