@@ -824,23 +824,32 @@ class HomePage(QtWidgets.QWidget):
                     if w:
                         w.deleteLater()
         palette = ["#5b3df5", "#0e9f8e", "#d9534f", "#2d7ff9", "#e08a00", "#7a4fd1", "#2f9e44", "#c2255c"]
-        entries = [(n, u, SITE_DOTS.get(n, "#7a7a7a")) for n, u in self.DEFAULT_SITES]
+        hidden = set(getattr(self.cfg, "hidden_sites", []) or [])
+        entries = [(n, u, SITE_DOTS.get(n, "#7a7a7a"), False) for n, u in self.DEFAULT_SITES if n not in hidden]
         for s in self.cfg.custom_sites:
-            entries.append((s[0], s[1], palette[sum(map(ord, s[0])) % len(palette)]))
-        custom_from = len(self.DEFAULT_SITES)
+            entries.append((s[0], s[1], palette[sum(map(ord, s[0])) % len(palette)], True))
         widgets = []
-        for i, (name, url, color) in enumerate(entries):
+        for name, url, color, custom in entries:
             c = Chip(name, color)
             c.clicked.connect(lambda _=False, u=url: self.siteClicked.emit(u))
-            if i >= custom_from:
-                c.setContextMenuPolicy(Qt.ActionsContextMenu)
-                rm = QtGui.QAction("Remove shortcut", c)
-                rm.triggered.connect(lambda _=False, n=name, u=url: self._remove_site(n, u))
-                c.addAction(rm)
+            c.setToolTip("Click to open. Right-click to change or remove.")
+            c.setContextMenuPolicy(Qt.ActionsContextMenu)
+            if custom:
+                ed = QtGui.QAction("Edit shortcut", c)
+                ed.triggered.connect(lambda _=False, n=name, u=url: self._edit_site(n, u))
+                c.addAction(ed)
+            rm = QtGui.QAction("Remove shortcut", c)
+            rm.triggered.connect(lambda _=False, n=name, u=url, cu=custom: self._remove_site(n, u, cu))
+            c.addAction(rm)
             widgets.append(c)
         add = Chip("Add site", None, add=True)
-        add.setToolTip("Add a shortcut: a name and a web address")
+        add.setToolTip("Add a shortcut: a name and a web address (right-click to bring back the removed ones)")
         add.clicked.connect(self._add_site)
+        if hidden:
+            add.setContextMenuPolicy(Qt.ActionsContextMenu)
+            rs = QtGui.QAction("Restore the original shortcuts", add)
+            rs.triggered.connect(self._restore_sites)
+            add.addAction(rs)
         widgets.append(add)
         for r in range(0, len(widgets), 5):
             row = QtWidgets.QHBoxLayout()
@@ -862,8 +871,29 @@ class HomePage(QtWidgets.QWidget):
         self.cfg.save()
         self.rebuild()
 
-    def _remove_site(self, name: str, url: str):
-        self.cfg.custom_sites = [s for s in self.cfg.custom_sites if list(s)[:2] != [name, url]]
+    def _remove_site(self, name: str, url: str, custom: bool = True):
+        if custom:
+            self.cfg.custom_sites = [s for s in self.cfg.custom_sites if list(s)[:2] != [name, url]]
+        else:
+            self.cfg.hidden_sites = list(getattr(self.cfg, "hidden_sites", []) or []) + [name]
+        self.cfg.save()
+        self.rebuild()
+
+    def _restore_sites(self):
+        self.cfg.hidden_sites = []
+        self.cfg.save()
+        self.rebuild()
+
+    def _edit_site(self, name: str, url: str):
+        d = AddSiteDialog(self)
+        d.name.setText(name)
+        d.url.setText(url)
+        if d.exec() != QtWidgets.QDialog.Accepted:
+            return
+        n2, u2 = d.values()
+        if not u2:
+            return
+        self.cfg.custom_sites = [[n2, u2] if list(s)[:2] == [name, url] else s for s in self.cfg.custom_sites]
         self.cfg.save()
         self.rebuild()
 

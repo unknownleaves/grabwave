@@ -1,4 +1,9 @@
-Grabwave 2.51
+Grabwave 2.52
+
+New
+- The shortcuts on the Browse page can all be edited or removed (right-click one), and the originals can be brought back.
+
+(2.51 notes below)
 
 Fixed
 - Live rooms whose servers refuse the normal recorder (HTTP 418) are now recorded by Grabwave itself through a Chrome-like connection.

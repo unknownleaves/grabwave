@@ -380,6 +380,7 @@ class Config:
     quality: str = "Best"     # Best / 2160p / 1440p / 1080p / 720p / 480p / 360p
     subtitle: str = "None"
     custom_sites: list = field(default_factory=list)
+    hidden_sites: list = field(default_factory=list)
     proxy: str = ""
     live_quality: str = "best"
     remux_mp4: bool = True
