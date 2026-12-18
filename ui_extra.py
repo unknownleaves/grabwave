@@ -57,28 +57,55 @@ def apply_theme(name: str) -> None:
 
 
 LUMEN_EXTRA = """
-QMainWindow, QDialog { background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #e7e2ff, stop:0.55 #f5f3fc, stop:1 #fde9e2); }
+QMainWindow, QDialog { background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #e9e4ff, stop:0.55 #f6f4fd, stop:1 #fdebe5); }
 #page, #left { background: transparent; }
 QWidget { font-family: "Plus Jakarta Sans", "Segoe UI Variable Text", "Segoe UI", "Inter", "Noto Sans", sans-serif; }
-QPushButton { border-radius: 14px; padding: 7px 16px; }
-QPushButton#primary { border-radius: 14px; padding: 9px 22px; }
-QPushButton#tab { border-radius: 16px; }
-QPushButton#chip, QPushButton#chipadd { border-radius: 22px; }
-QFrame#pastebar { border: 2px solid #4f46ff; border-radius: 22px; }
-QFrame#card, QFrame#toast { border-radius: 22px; border: 1px solid #ffffff; background: rgba(255,255,255,0.78); }
-QLineEdit, QPlainTextEdit, QComboBox { border-radius: 14px; }
-QLineEdit#urlbar { border-radius: 20px; }
-QToolButton#grab, QToolButton#nav { border-radius: 20px; }
-QGroupBox { border-radius: 20px; }
-QMenu { border-radius: 14px; }
-QMenu::item { border-radius: 9px; }
+QPushButton { border-radius: 10px; padding: 7px 16px; border: 1px solid #ffffff; background: rgba(255,255,255,0.85); }
+QPushButton:hover { border: 1px solid #4f46ff; }
+QPushButton#primary { border-radius: 14px; padding: 9px 22px; border: none; }
+QPushButton#outline { border-radius: 16px; padding: 7px 18px; }
+QPushButton#small { border-radius: 8px; }
+QPushButton#tab { border-radius: 17px; padding: 8px 20px; border: none; background: transparent; }
+QPushButton#tab:hover { background: rgba(255,255,255,0.7); }
+QPushButton#tab:checked { background: #1c1b33; color: #ffffff; }
+QPushButton#chip { border-radius: 20px; padding: 11px 22px; border: 1px solid #ffffff; background: rgba(255,255,255,0.9); }
+QPushButton#chip:hover { border: 1px solid #4f46ff; background: #ffffff; }
+QPushButton#chipadd { border-radius: 20px; padding: 11px 22px; border: 1.5px dashed #a9a3f0; background: rgba(79,70,255,0.06); color: #3b32d8; }
+QFrame#pastebar { border: 2px solid #4f46ff; border-radius: 24px; background: #ffffff; min-height: 64px; }
+QLineEdit#pasteedit { font-size: 17px; }
+QFrame#tray { background: rgba(255,255,255,0.72); border: none; border-top: 1px solid #ffffff; border-top-left-radius: 26px; border-top-right-radius: 26px; }
+QFrame#card, QFrame#toast { border-radius: 20px; border: 1px solid #ffffff; background: rgba(255,255,255,0.82); }
+QLineEdit, QPlainTextEdit { border-radius: 12px; border: 1px solid #e2defa; }
+QComboBox { border-radius: 10px; border: 1px solid #e2defa; }
+QLineEdit#urlbar { border-radius: 17px; border: 1px solid #ffffff; background: rgba(255,255,255,0.92); }
+QToolButton#grab { border-radius: 17px; }
+QToolButton#nav { border-radius: 17px; }
+QGroupBox { border-radius: 18px; border: 1px solid #ffffff; background: rgba(255,255,255,0.8); }
+QMenu { border-radius: 12px; border: 1px solid #e2defa; }
+QMenu::item { border-radius: 8px; }
 QProgressBar { border-radius: 5px; }
+QLineEdit#path { border: none; }
 """
 
 SITE_DOTS = {"YouTube": "#d9482b", "Vimeo": "#2a9fd1", "Facebook": "#2d6fd6", "Instagram": "#c13584",
              "TikTok": "#26231f", "Twitch": "#7a4fd1", "Dailymotion": "#2d6fd6", "Bilibili": "#00a1d6",
              "SoundCloud": "#e07b00", "X": "#26231f"}
 POSTER_COLORS = ["#e6dccb", "#dbc9b4", "#cfd8cf", "#d4d0e0", "#e0cfcf", "#d3dde3"]
+_POSTER_GRADS = [("#4f46ff", "#b36bff"), ("#27406e", "#5ce1e6"), ("#ff9f8a", "#ffd9cf"), ("#17906c", "#7cf0c9"),
+                 ("#3b32d8", "#8b7cff"), ("#ff6b57", "#ffb199")]
+
+
+def poster_brush(rect, key: str):
+    """Placeholder picture fill: a flat tint (Classic) or a soft gradient (Lumen)."""
+    i = sum(map(ord, key[:6]))
+    if THEME != "Lumen":
+        return QtGui.QBrush(QtGui.QColor(POSTER_COLORS[i % len(POSTER_COLORS)]))
+    a, b = _POSTER_GRADS[i % len(_POSTER_GRADS)]
+    r = QtCore.QRectF(rect)
+    g = QtGui.QLinearGradient(r.topLeft(), r.bottomRight())
+    g.setColorAt(0, QtGui.QColor(a))
+    g.setColorAt(1, QtGui.QColor(b))
+    return QtGui.QBrush(g)
 
 
 def serif(size: float, bold: bool = True) -> QtGui.QFont:
@@ -275,7 +302,21 @@ QLineEdit#path {{ border-radius: 10px; padding: 5px 12px; background: {FIELD}; c
 
 
 # ---- mascot ------------------------------------------------------------------------------------
-def paint_wavy(p: QtGui.QPainter, rect: QtCore.QRectF, mood: str = "working", color: str = ACCENT) -> None:
+def glow(widget: QtWidgets.QWidget, color: str = "#4f46ff", alpha: int = 70, blur: int = 44, dy: int = 12) -> None:
+    """A soft coloured shadow under a card (Lumen look only)."""
+    if THEME != "Lumen":
+        return
+    fx = QtWidgets.QGraphicsDropShadowEffect(widget)
+    c = QtGui.QColor(color)
+    c.setAlpha(alpha)
+    fx.setColor(c)
+    fx.setBlurRadius(blur)
+    fx.setOffset(0, dy)
+    widget.setGraphicsEffect(fx)
+
+
+def paint_wavy(p: QtGui.QPainter, rect: QtCore.QRectF, mood: str = "working", color: str | None = None) -> None:
+    color = color or ACCENT
     """Draw 'Wavy' (a friendly wave blob) in rect. mood: sleepy | working | happy | oops."""
     p.save()
     p.setRenderHint(QtGui.QPainter.Antialiasing)
@@ -390,6 +431,15 @@ class WaveLine(QtWidgets.QWidget):
     def paintEvent(self, e):
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.Antialiasing)
+        if THEME == "Lumen":
+            g = QtGui.QLinearGradient(0, 0, self.width(), 0)
+            g.setColorAt(0.0, QtGui.QColor(79, 70, 255, 0))
+            g.setColorAt(0.3, QtGui.QColor(79, 70, 255, 120))
+            g.setColorAt(0.7, QtGui.QColor(255, 107, 87, 120))
+            g.setColorAt(1.0, QtGui.QColor(255, 107, 87, 0))
+            p.setPen(QtGui.QPen(QtGui.QBrush(g), 1.6))
+            p.drawLine(0, int(self.height() / 2), self.width(), int(self.height() / 2))
+            return
         path = QtGui.QPainterPath()
         mid = self.height() / 2
         path.moveTo(0, mid)
@@ -409,7 +459,7 @@ def paint_wave_bar(p: QtGui.QPainter, bar: QtCore.QRectF, frac: float) -> None:
     clip.addRoundedRect(bar, bar.height() / 2, bar.height() / 2)
     p.setClipPath(clip)
     p.setPen(Qt.NoPen)
-    p.setBrush(QtGui.QColor("#ece5d6"))
+    p.setBrush(QtGui.QColor(TRACK))
     p.drawRect(bar)
     fw = bar.width() * max(0.0, min(1.0, frac))
     if fw > 0:
@@ -422,7 +472,13 @@ def paint_wave_bar(p: QtGui.QPainter, bar: QtCore.QRectF, frac: float) -> None:
             path.lineTo(bar.left() + fw + math.sin(i * 1.7) * 2.0, y)
         path.lineTo(bar.left(), bar.bottom())
         path.closeSubpath()
-        p.setBrush(QtGui.QColor(ACCENT))
+        if THEME == "Lumen":
+            g = QtGui.QLinearGradient(bar.left(), 0, bar.right(), 0)
+            g.setColorAt(0, QtGui.QColor("#4f46ff"))
+            g.setColorAt(1, QtGui.QColor("#b36bff"))
+            p.setBrush(QtGui.QBrush(g))
+        else:
+            p.setBrush(QtGui.QColor(ACCENT))
         p.drawPath(path)
     p.restore()
 
@@ -587,11 +643,12 @@ class CardDelegate(QtWidgets.QStyledItemDelegate):
         selected = bool(opt.state & QtWidgets.QStyle.State_Selected)
         hover = bool(opt.state & QtWidgets.QStyle.State_MouseOver)
         p.setPen(Qt.NoPen)
+        rad = 18 if THEME == "Lumen" else 12
         p.setBrush(QtGui.QColor(SHADOW))
-        p.drawRoundedRect(card.translated(0, 2), 12, 12)
+        p.drawRoundedRect(card.translated(0, 2), rad, rad)
         p.setPen(QtGui.QPen(QtGui.QColor(ACCENT if selected else LINE), 1.5 if selected else 1))
         p.setBrush(QtGui.QColor(CARD))
-        p.drawRoundedRect(card, 12, 12)
+        p.drawRoundedRect(card, rad, rad)
 
         # thumbnail
         pm = self.thumbs.get(it)
@@ -599,12 +656,12 @@ class CardDelegate(QtWidgets.QStyledItemDelegate):
             p.drawPixmap(thumb.topLeft(), cover_pixmap(pm, thumb.width(), thumb.height(), 8))
         else:
             p.setPen(Qt.NoPen)
-            p.setBrush(QtGui.QColor(POSTER_COLORS[sum(map(ord, it.id[:6])) % len(POSTER_COLORS)]))
-            p.drawRoundedRect(thumb, 8, 8)
+            p.setBrush(poster_brush(thumb, it.id))
+            p.drawRoundedRect(thumb, 12 if THEME == "Lumen" else 8, 12 if THEME == "Lumen" else 8)
             if it.status == "Failed":
                 paint_wavy(p, QtCore.QRectF(thumb).adjusted(10, 2, -10, -2), "oops")
             else:
-                p.setPen(QtGui.QColor("#fffdf8" if it.kind != "live" else RED))
+                p.setPen(QtGui.QColor("#fffdf8" if (it.kind != "live" or THEME == "Lumen") else RED))
                 f = p.font()
                 f.setBold(True)
                 f.setPointSize(10 if it.kind == "live" else 16)
@@ -798,15 +855,18 @@ class HomePage(QtWidgets.QWidget):
         outer.setContentsMargins(24, 0, 24, 0)
         outer.addStretch(2)
         self.greeting = QtWidgets.QLabel("Where to?")
-        self.greeting.setFont(serif(26))
+        self.greeting.setFont(serif(34 if THEME == "Lumen" else 26))
         self.greeting.setAlignment(Qt.AlignCenter)
+        if THEME == "Lumen":
+            self.greeting.setStyleSheet("font-size: 40px; font-weight: 800; color: #1c1b33; background: transparent;")
         outer.addWidget(self.greeting)
         outer.addSpacing(18)
 
         bar = QtWidgets.QFrame()
         bar.setObjectName("pastebar")
-        bar.setFixedWidth(640)
-        bar.setFixedHeight(54)
+        bar.setFixedWidth(720 if THEME == "Lumen" else 640)
+        bar.setFixedHeight(66 if THEME == "Lumen" else 54)
+        glow(bar)
         bl = QtWidgets.QHBoxLayout(bar)
         bl.setContentsMargins(14, 6, 8, 6)
         self.paste = QtWidgets.QLineEdit()
@@ -838,7 +898,7 @@ class HomePage(QtWidgets.QWidget):
     def showEvent(self, e):
         h = time.localtime().tm_hour
         part = "morning" if h < 12 else "afternoon" if h < 18 else "evening"
-        self.greeting.setText(f"Good {part}. Where to?")
+        self.greeting.setText("Drop a link.\nGet the best copy." if THEME == "Lumen" else f"Good {part}. Where to?")
         super().showEvent(e)
 
     def set_clipboard_url(self, url: str) -> None:
@@ -1084,8 +1144,8 @@ class ShelfPage(QtWidgets.QWidget):
             q = QtGui.QPainter(out)
             q.setRenderHint(QtGui.QPainter.Antialiasing)
             q.setPen(Qt.NoPen)
-            q.setBrush(QtGui.QColor(POSTER_COLORS[sum(map(ord, it.id[:6])) % len(POSTER_COLORS)]))
-            q.drawRoundedRect(0, 0, w, h, 8, 8)
+            q.setBrush(poster_brush(QtCore.QRectF(0, 0, w, h), it.id))
+            q.drawRoundedRect(0, 0, w, h, 14 if THEME == "Lumen" else 8, 14 if THEME == "Lumen" else 8)
             paint_wavy(q, QtCore.QRectF(w / 2 - 28, h / 2 - 28, 56, 56), "sleepy", "#fffdf8")
             q.end()
         q = QtGui.QPainter(out)

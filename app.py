@@ -25,7 +25,7 @@ import ui_extra as UI
 import licensing as LIC
 import updater as U
 
-VERSION = "2.54"
+VERSION = "2.55"
 
 try:  # the built-in browser needs Qt WebEngine (shipped with the PySide6 wheels)
     from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineScript, QWebEngineSettings
@@ -888,6 +888,19 @@ class TrayView(QtWidgets.QListView):
 
 
 class MainWindow(QtWidgets.QMainWindow):
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if UI.THEME != "Lumen":
+            return
+        p = QtGui.QPainter(self)  # soft colour clouds behind everything, like the design mockup
+        w, h = self.width(), self.height()
+        for cx, cy, r, col in ((0.05, 0.08, 0.55, (156, 140, 255, 70)), (0.97, 0.15, 0.5, (255, 150, 120, 60)),
+                                (0.75, 1.0, 0.55, (110, 230, 190, 55))):
+            g = QtGui.QRadialGradient(w * cx, h * cy, max(w, h) * r)
+            g.setColorAt(0, QtGui.QColor(*col))
+            g.setColorAt(1, QtGui.QColor(col[0], col[1], col[2], 0))
+            p.fillRect(self.rect(), QtGui.QBrush(g))
+
     toolFinished = QtCore.Signal(object, str, str)  # source item, new file, error text
     updateChecked = QtCore.Signal(object, str, bool)  # update entry or None, error text, asked by the user
     watchReady = QtCore.Signal(object, str, str)  # relay, stream address, title
@@ -1003,8 +1016,8 @@ class MainWindow(QtWidgets.QMainWindow):
         h.setContentsMargins(22, 12, 18, 8)
         h.setSpacing(6)
         logo = QtWidgets.QLabel("grabwave")
-        logo.setFont(UI.serif(17))
-        logo.setStyleSheet(f"color: {UI.ACCENT};")
+        logo.setFont(UI.serif(21 if UI.THEME == "Lumen" else 17))
+        logo.setStyleSheet(f"color: {UI.ACCENT};" + (" font-size: 23px; font-weight: 800;" if UI.THEME == "Lumen" else ""))
         h.addWidget(logo)
         h.addSpacing(14)
         grp = QtWidgets.QButtonGroup(self)

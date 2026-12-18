@@ -1,4 +1,9 @@
-Grabwave 2.54
+Grabwave 2.55
+
+Improved
+- Lumen look reworked: big headline and paste bar with a soft glow, pill-shaped shortcuts, gradient picture cards and progress bars, glass tray, soft colour clouds behind everything.
+
+(2.54 notes below)
 
 New
 - A second look called Lumen: light, glassy, rounded, with indigo accents. Switch in Help > Look. Your original look stays available.
