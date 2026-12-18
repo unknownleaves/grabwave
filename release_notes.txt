@@ -1,4 +1,9 @@
-Grabwave 2.52
+Grabwave 2.53
+
+New
+- One more site where a model or profile page can be downloaded in full.
+
+(2.52 notes below)
 
 New
 - The shortcuts on the Browse page can all be edited or removed (right-click one), and the originals can be brought back.
