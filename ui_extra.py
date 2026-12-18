@@ -31,6 +31,49 @@ ACCENT = "#b4462b"
 RED = "#c0392b"
 GREEN = "#2f6b4f"
 GRAY = MUTED
+NAVHOVER, GRABDIS, ACCENTDK, EDGE, SCROLL, SELBG = "#e9e1d2", "#d9b8ad", "#9a3a22", "#b9b09e", "#d2c8b5", "#efe6d6"
+TRACK, FIELD = "#ece5d6", "#efe9dc"
+THEME = "Classic"
+_TOKENS = ["PAPER", "CARD", "LINE", "SHADOW", "INK", "MUTED", "FAINT", "ACCENT", "RED", "GREEN", "NAVHOVER", "GRABDIS",
+           "ACCENTDK", "EDGE", "SCROLL", "SELBG", "TRACK", "FIELD"]
+THEMES = {
+    "Classic": {},
+    "Lumen": dict(PAPER="#f3f1fb", CARD="#ffffff", LINE="#e2defa", SHADOW="#e9e5fb", INK="#1c1b33", MUTED="#55547a",
+                  FAINT="#6a6990", ACCENT="#4f46ff", RED="#d94a36", GREEN="#17906c", NAVHOVER="#e4e0fb",
+                  GRABDIS="#b9b5f5", ACCENTDK="#3b32d8", EDGE="#c9c4ee", SCROLL="#cfcaf0", SELBG="#ebe8fb",
+                  TRACK="#e7e3fa", FIELD="#ebe8fb"),
+}
+_CLASSIC = {k: globals()[k] for k in _TOKENS}
+
+
+def apply_theme(name: str) -> None:
+    """Switch the colour set. Call before build_style(); widgets painted by hand pick it up on their next repaint."""
+    global THEME, GRAY
+    THEME = name if name in THEMES else "Classic"
+    vals = dict(_CLASSIC)
+    vals.update(THEMES[THEME])
+    globals().update(vals)
+    GRAY = vals["MUTED"]
+
+
+LUMEN_EXTRA = """
+QMainWindow, QDialog { background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #e7e2ff, stop:0.55 #f5f3fc, stop:1 #fde9e2); }
+#page, #left { background: transparent; }
+QWidget { font-family: "Plus Jakarta Sans", "Segoe UI Variable Text", "Segoe UI", "Inter", "Noto Sans", sans-serif; }
+QPushButton { border-radius: 14px; padding: 7px 16px; }
+QPushButton#primary { border-radius: 14px; padding: 9px 22px; }
+QPushButton#tab { border-radius: 16px; }
+QPushButton#chip, QPushButton#chipadd { border-radius: 22px; }
+QFrame#pastebar { border: 2px solid #4f46ff; border-radius: 22px; }
+QFrame#card, QFrame#toast { border-radius: 22px; border: 1px solid #ffffff; background: rgba(255,255,255,0.78); }
+QLineEdit, QPlainTextEdit, QComboBox { border-radius: 14px; }
+QLineEdit#urlbar { border-radius: 20px; }
+QToolButton#grab, QToolButton#nav { border-radius: 20px; }
+QGroupBox { border-radius: 20px; }
+QMenu { border-radius: 14px; }
+QMenu::item { border-radius: 9px; }
+QProgressBar { border-radius: 5px; }
+"""
 
 SITE_DOTS = {"YouTube": "#d9482b", "Vimeo": "#2a9fd1", "Facebook": "#2d6fd6", "Instagram": "#c13584",
              "TikTok": "#26231f", "Twitch": "#7a4fd1", "Dailymotion": "#2d6fd6", "Bilibili": "#00a1d6",
@@ -40,19 +83,22 @@ POSTER_COLORS = ["#e6dccb", "#dbc9b4", "#cfd8cf", "#d4d0e0", "#e0cfcf", "#d3dde3
 
 def serif(size: float, bold: bool = True) -> QtGui.QFont:
     f = QtGui.QFont()
-    f.setFamilies(["Fraunces", "Georgia", "Noto Serif", "DejaVu Serif", "serif"])
+    if THEME == "Lumen":
+        f.setFamilies(["Plus Jakarta Sans", "Segoe UI Variable Display", "Segoe UI", "Inter", "Noto Sans", "sans-serif"])
+    else:
+        f.setFamilies(["Fraunces", "Georgia", "Noto Serif", "DejaVu Serif", "serif"])
     f.setPointSizeF(size)
     f.setBold(bold)
     return f
 
 
-STYLE = f"""
+STYLE_T = """
 QWidget {{ font-family: "Inter", "Segoe UI", "Noto Sans", "Ubuntu", sans-serif; font-size: 13px; color: {INK}; }}
 QMainWindow, QDialog {{ background: {PAPER}; }}
 #page, #left {{ background: {PAPER}; }}
 QToolTip {{ background: {INK}; color: {PAPER}; border: none; padding: 4px 8px; }}
 QToolButton {{ border: none; background: transparent; padding: 4px 8px; border-radius: 8px; font-size: 17px; color: {MUTED}; }}
-QToolButton:hover {{ background: #e9e1d2; color: {INK}; }}
+QToolButton:hover {{ background: {NAVHOVER}; color: {INK}; }}
 QToolButton:disabled {{ color: #c8bfae; }}
 QToolButton::menu-indicator {{ image: none; }}
 QLineEdit {{ border: 1px solid {LINE}; border-radius: 8px; padding: 6px 10px; background: {CARD}; selection-background-color: {ACCENT}; selection-color: white; }}
@@ -62,19 +108,19 @@ QPlainTextEdit {{ border: 1px solid {LINE}; border-radius: 8px; background: {CAR
 QPushButton {{ border-radius: 8px; padding: 6px 14px; background: {CARD}; border: 1px solid {LINE}; }}
 QPushButton:hover {{ border: 1px solid {ACCENT}; }}
 QPushButton#primary {{ background: {ACCENT}; color: #fffdf8; border: none; padding: 7px 18px; font-weight: 600; }}
-QPushButton#primary:hover {{ background: #9a3a22; }}
-QPushButton#primary:disabled {{ background: #d9b8ad; }}
+QPushButton#primary:hover {{ background: {ACCENTDK}; }}
+QPushButton#primary:disabled {{ background: {GRABDIS}; }}
 QPushButton#outline {{ background: {CARD}; border: 1px solid {LINE}; padding: 6px 14px; font-weight: 600; }}
 QPushButton#small {{ padding: 3px 10px; }}
 QPushButton#tab {{ border: none; background: transparent; color: {MUTED}; font-weight: 600; padding: 7px 16px; }}
-QPushButton#tab:hover {{ background: #e9e1d2; color: {INK}; }}
+QPushButton#tab:hover {{ background: {NAVHOVER}; color: {INK}; }}
 QPushButton#tab:checked {{ background: {INK}; color: {PAPER}; }}
 QPushButton#seg {{ border: none; background: transparent; color: {FAINT}; font-weight: 600; padding: 4px 4px; border-radius: 0; border-bottom: 2px solid transparent; }}
 QPushButton#seg:checked {{ color: {INK}; border-bottom: 2px solid {INK}; }}
 QPushButton#seg[active="true"] {{ color: {ACCENT}; }}
 QPushButton#chip {{ background: {CARD}; border: 1px solid {LINE}; border-radius: 19px; padding: 10px 18px; font-weight: 600; }}
 QPushButton#chip:hover {{ border: 1px solid {ACCENT}; }}
-QPushButton#chipadd {{ background: transparent; border: 1.5px dashed #b9b09e; border-radius: 19px; padding: 10px 18px; color: {MUTED}; font-weight: 600; }}
+QPushButton#chipadd {{ background: transparent; border: 1.5px dashed {EDGE}; border-radius: 19px; padding: 10px 18px; color: {MUTED}; font-weight: 600; }}
 QPushButton#chipadd:hover {{ border: 1.5px dashed {ACCENT}; color: {ACCENT}; }}
 QFrame#pastebar {{ background: {CARD}; border: 1.5px solid {ACCENT}; border-radius: 14px; }}
 QLineEdit#pasteedit {{ border: none; background: transparent; font-size: 15px; padding: 4px 6px; }}
@@ -87,15 +133,15 @@ QComboBox QAbstractItemView {{ background: {CARD}; border: 1px solid {LINE}; sel
 QListView, QListWidget {{ background: transparent; border: none; outline: 0; }}
 QScrollArea {{ background: transparent; border: none; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
-QScrollBar::handle:vertical {{ background: #d2c8b5; border-radius: 4px; min-height: 30px; }}
+QScrollBar::handle:vertical {{ background: {SCROLL}; border-radius: 4px; min-height: 30px; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QMenu {{ background: {CARD}; border: 1px solid {LINE}; border-radius: 10px; padding: 6px; }}
 QMenu::item {{ padding: 7px 22px; border-radius: 6px; }}
-QMenu::item:selected {{ background: #efe6d6; color: {INK}; }}
+QMenu::item:selected {{ background: {SELBG}; color: {INK}; }}
 QMenu::separator {{ height: 1px; background: {LINE}; margin: 5px 8px; }}
-QCheckBox::indicator {{ width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid #b9b09e; background: {CARD}; }}
+QCheckBox::indicator {{ width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid {EDGE}; background: {CARD}; }}
 QCheckBox::indicator:checked {{ background: {ACCENT}; border: 1.5px solid {ACCENT}; }}
-QRadioButton::indicator {{ width: 16px; height: 16px; border-radius: 9px; border: 1.5px solid #b9b09e; background: {CARD}; }}
+QRadioButton::indicator {{ width: 16px; height: 16px; border-radius: 9px; border: 1.5px solid {EDGE}; background: {CARD}; }}
 QRadioButton::indicator:checked {{ background: {ACCENT}; border: 1.5px solid {ACCENT}; }}
 QGroupBox {{ border: 1px solid {LINE}; border-radius: 12px; margin-top: 12px; padding: 12px; background: {CARD}; font-weight: 600; }}
 QGroupBox::title {{ subcontrol-origin: margin; left: 14px; padding: 0 6px; }}
@@ -214,17 +260,18 @@ QComboBox::down-arrow {{ image: url("{url}"); width: 12px; height: 12px; }}
 """
     except Exception:
         pass
-    return STYLE + extra + f"""
+    base = STYLE_T.format(**{k: globals()[k] for k in _TOKENS})
+    return base + extra + f"""
 QToolButton#nav {{ border-radius: 18px; padding: 0; }}
-QToolButton#nav:hover {{ background: #e9e1d2; }}
+QToolButton#nav:hover {{ background: {NAVHOVER}; }}
 QToolButton#grab {{ background: {ACCENT}; border-radius: 18px; padding: 0; }}
-QToolButton#grab:hover {{ background: #9a3a22; }}
-QToolButton#grab:disabled {{ background: #d9b8ad; }}
+QToolButton#grab:hover {{ background: {ACCENTDK}; }}
+QToolButton#grab:disabled {{ background: {GRABDIS}; }}
 QLineEdit#urlbar {{ border-radius: 18px; padding: 0 16px; min-height: 34px; background: {CARD}; }}
-QProgressBar {{ border: none; background: #ece5d6; border-radius: 5px; min-height: 10px; max-height: 10px; text-align: center; color: transparent; }}
+QProgressBar {{ border: none; background: {TRACK}; border-radius: 5px; min-height: 10px; max-height: 10px; text-align: center; color: transparent; }}
 QProgressBar::chunk {{ background: {ACCENT}; border-radius: 5px; }}
-QLineEdit#path {{ border-radius: 10px; padding: 5px 12px; background: #efe9dc; color: {MUTED}; }}
-"""
+QLineEdit#path {{ border-radius: 10px; padding: 5px 12px; background: {FIELD}; color: {MUTED}; }}
+""" + (LUMEN_EXTRA if THEME == "Lumen" else "")
 
 
 # ---- mascot ------------------------------------------------------------------------------------

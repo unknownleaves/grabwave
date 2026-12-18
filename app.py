@@ -25,7 +25,7 @@ import ui_extra as UI
 import licensing as LIC
 import updater as U
 
-VERSION = "2.53"
+VERSION = "2.54"
 
 try:  # the built-in browser needs Qt WebEngine (shipped with the PySide6 wheels)
     from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineScript, QWebEngineSettings
@@ -1045,6 +1045,13 @@ class MainWindow(QtWidgets.QMainWindow):
             if LIC.BUY_URL:
                 hm.addAction("Buy Grabwave…", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl(LIC.BUY_URL)))
         hm.addSeparator()
+        tm = hm.addMenu("Look")
+        for _name, _hint in (("Classic", "Classic (cream)"), ("Lumen", "Lumen (light glass)")):
+            _act = tm.addAction(_hint)
+            _act.setCheckable(True)
+            _act.setChecked(getattr(self.cfg, "theme", "Classic") == _name)
+            _act.triggered.connect(lambda _=False, n=_name: self._set_theme(n))
+        hm.addSeparator()
         hm.addAction("Quick guide", self._guide)
         hm.addAction("Copy diagnostics (for support)", self._copy_diagnostics)
         hm.addAction("Open log / settings folder", lambda: open_path(str(E.config_dir())))
@@ -1471,6 +1478,16 @@ class MainWindow(QtWidgets.QMainWindow):
         kind = "live" if E.cam_detect(url) else "download"
         self._add_urls([url], kind)
         self.statusBar().showMessage("Added to downloads", 2500)
+
+    def _set_theme(self, name: str) -> None:
+        self.cfg.theme = name
+        self.cfg.save()
+        UI.apply_theme(name)
+        QtWidgets.QApplication.instance().setStyleSheet(UI.build_style())
+        for w in QtWidgets.QApplication.allWidgets():
+            w.update()
+        QtWidgets.QMessageBox.information(self, "Look changed",
+                                          f"The {name} look is on. Restart Grabwave once so every corner picks it up.")
 
     def _copy_diagnostics(self):
         QtWidgets.QApplication.clipboard().setText(E.diagnostics(VERSION))
@@ -1991,6 +2008,7 @@ def main():
     icon_file = resource_path("assets/grabwave.png")
     if icon_file.is_file():
         app.setWindowIcon(QtGui.QIcon(str(icon_file)))
+    UI.apply_theme(getattr(cfg, "theme", "Classic"))
     app.setStyleSheet(UI.build_style())
     mgr = E.Manager(cfg)
     w = MainWindow(mgr)

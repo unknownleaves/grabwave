@@ -381,6 +381,7 @@ class Config:
     subtitle: str = "None"
     custom_sites: list = field(default_factory=list)
     hidden_sites: list = field(default_factory=list)
+    theme: str = "Classic"
     proxy: str = ""
     live_quality: str = "best"
     remux_mp4: bool = True

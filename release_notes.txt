@@ -1,4 +1,9 @@
-Grabwave 2.53
+Grabwave 2.54
+
+New
+- A second look called Lumen: light, glassy, rounded, with indigo accents. Switch in Help > Look. Your original look stays available.
+
+(2.53 notes below)
 
 New
 - One more site where a model or profile page can be downloaded in full.
