@@ -1,4 +1,9 @@
-Grabwave 2.55
+Grabwave 2.56
+
+New
+- Nova look: a dark, futuristic theme with neon glow, glass panels and gradient accents. Switch looks any time in Help > Look.
+
+(2.55 notes below)
 
 Improved
 - Lumen look reworked: big headline and paste bar with a soft glow, pill-shaped shortcuts, gradient picture cards and progress bars, glass tray, soft colour clouds behind everything.

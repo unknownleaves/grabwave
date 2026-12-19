@@ -25,7 +25,7 @@ import ui_extra as UI
 import licensing as LIC
 import updater as U
 
-VERSION = "2.55"
+VERSION = "2.56"
 
 try:  # the built-in browser needs Qt WebEngine (shipped with the PySide6 wheels)
     from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineScript, QWebEngineSettings
@@ -890,12 +890,15 @@ class TrayView(QtWidgets.QListView):
 class MainWindow(QtWidgets.QMainWindow):
     def paintEvent(self, e):
         super().paintEvent(e)
-        if UI.THEME != "Lumen":
+        if UI.THEME not in UI.LIKE:
             return
         p = QtGui.QPainter(self)  # soft colour clouds behind everything, like the design mockup
         w, h = self.width(), self.height()
-        for cx, cy, r, col in ((0.05, 0.08, 0.55, (156, 140, 255, 70)), (0.97, 0.15, 0.5, (255, 150, 120, 60)),
-                                (0.75, 1.0, 0.55, (110, 230, 190, 55))):
+        clouds = (((0.05, 0.08, 0.55, (156, 140, 255, 70)), (0.97, 0.15, 0.5, (255, 150, 120, 60)),
+                   (0.75, 1.0, 0.55, (110, 230, 190, 55))) if UI.THEME == "Lumen" else
+                  ((0.08, 0.05, 0.6, (70, 110, 255, 70)), (0.95, 0.2, 0.5, (190, 70, 255, 55)),
+                   (0.6, 1.05, 0.6, (40, 200, 255, 40))))
+        for cx, cy, r, col in clouds:
             g = QtGui.QRadialGradient(w * cx, h * cy, max(w, h) * r)
             g.setColorAt(0, QtGui.QColor(*col))
             g.setColorAt(1, QtGui.QColor(col[0], col[1], col[2], 0))
@@ -1016,8 +1019,8 @@ class MainWindow(QtWidgets.QMainWindow):
         h.setContentsMargins(22, 12, 18, 8)
         h.setSpacing(6)
         logo = QtWidgets.QLabel("grabwave")
-        logo.setFont(UI.serif(21 if UI.THEME == "Lumen" else 17))
-        logo.setStyleSheet(f"color: {UI.ACCENT};" + (" font-size: 23px; font-weight: 800;" if UI.THEME == "Lumen" else ""))
+        logo.setFont(UI.serif(21 if UI.THEME in UI.LIKE else 17))
+        logo.setStyleSheet(f"color: {UI.ACCENT};" + (" font-size: 23px; font-weight: 800;" if UI.THEME in UI.LIKE else ""))
         h.addWidget(logo)
         h.addSpacing(14)
         grp = QtWidgets.QButtonGroup(self)
@@ -1059,7 +1062,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 hm.addAction("Buy Grabwave…", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl(LIC.BUY_URL)))
         hm.addSeparator()
         tm = hm.addMenu("Look")
-        for _name, _hint in (("Classic", "Classic (cream)"), ("Lumen", "Lumen (light glass)")):
+        for _name, _hint in (("Classic", "Classic (cream)"), ("Lumen", "Lumen (light glass)"), ("Nova", "Nova (dark neon)")):
             _act = tm.addAction(_hint)
             _act.setCheckable(True)
             _act.setChecked(getattr(self.cfg, "theme", "Classic") == _name)
@@ -2021,6 +2024,14 @@ def main():
     icon_file = resource_path("assets/grabwave.png")
     if icon_file.is_file():
         app.setWindowIcon(QtGui.QIcon(str(icon_file)))
+    if getattr(cfg, "look_rev", 0) < 1:  # one time: anyone on the first Lumen look moves to the new dark look
+        cfg.look_rev = 1
+        if getattr(cfg, "theme", "Classic") == "Lumen":
+            cfg.theme = "Nova"
+        try:
+            cfg.save()
+        except Exception:
+            pass
     UI.apply_theme(getattr(cfg, "theme", "Classic"))
     app.setStyleSheet(UI.build_style())
     mgr = E.Manager(cfg)
