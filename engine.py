@@ -1718,7 +1718,8 @@ _EROME_RESERVED = {"a", "explore", "search", "user", "upload", "feed", "popular"
                    "models", "profile", "settings", "messages", "notifications", "favorites", "following"}
 # tube / album sites read with the generic profile-page reader (whole models, channels, tags, albums)
 _TUBE_RX = (r"(^|\.)(?:(?:xfree|bodgirls|balbums|pornzog|tubeorigin|twpornstars|bustysource|xfeed|bigassz|cammadam|"
-            r"zatube|boinkz)\.(?:com|st)|some\.porn)$")
+            r"zatube|boinkz|nuvid|viptube|ztxxx|pornvio|fapnado|thepornstar|maturetubehere|winporn|tubeon|pornuse|"
+            r"iceporn|starwank|hd21|proporn|yeptube|xgroovy|bigtitslust)\.(?:com|st|xxx)|some\.porn)$")
 _VIDEO_WORDS = {"video", "videos", "watch", "v", "view", "embed", "clip", "clips", "movie", "movies", "play",
                 "player", "gif", "gifs"}
 MAX_COLLECTION = 3000

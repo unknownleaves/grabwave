@@ -1,4 +1,9 @@
-Grabwave 2.61
+Grabwave 2.62
+
+New
+- Seventeen more sites: whole model, channel, tag and album pages can be downloaded in one go.
+
+(2.61 notes below)
 
 New
 - More sites: whole model, channel, tag and album pages on seven additional sites can be downloaded in one go, and picture galleries and performer pages on pornpics.com.
