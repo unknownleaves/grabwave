@@ -1,4 +1,9 @@
-Grabwave 2.62
+Grabwave 2.63
+
+New
+- One more picture site: galleries (and its list pages) download in one go.
+
+(2.62 notes below)
 
 New
 - Seventeen more sites: whole model, channel, tag and album pages can be downloaded in one go.

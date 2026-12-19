@@ -1719,7 +1719,7 @@ _EROME_RESERVED = {"a", "explore", "search", "user", "upload", "feed", "popular"
 # tube / album sites read with the generic profile-page reader (whole models, channels, tags, albums)
 _TUBE_RX = (r"(^|\.)(?:(?:xfree|bodgirls|balbums|pornzog|tubeorigin|twpornstars|bustysource|xfeed|bigassz|cammadam|"
             r"zatube|boinkz|nuvid|viptube|ztxxx|pornvio|fapnado|thepornstar|maturetubehere|winporn|tubeon|pornuse|"
-            r"iceporn|starwank|hd21|proporn|yeptube|xgroovy|bigtitslust)\.(?:com|st|xxx)|some\.porn)$")
+            r"iceporn|starwank|hd21|proporn|yeptube|xgroovy|bigtitslust|sxypix)\.(?:com|st|xxx)|some\.porn)$")
 _VIDEO_WORDS = {"video", "videos", "watch", "v", "view", "embed", "clip", "clips", "movie", "movies", "play",
                 "player", "gif", "gifs"}
 MAX_COLLECTION = 3000
@@ -1764,6 +1764,8 @@ def _collection_kind_base(url: str) -> str:
             return "erome-profile"
     if re.search(r"(^|\.)mangadistrict\.com$", host) and parts and parts[0].lower() in ("title", "series", "manga", "webtoon", "read"):
         return "manga" if len(parts) >= 2 else ""
+    if re.search(r"(^|\.)sxypix\.com$", host) and len(parts) >= 2 and parts[0].lower() == "w":
+        return "gallery"  # one gallery of pictures
     if re.search(r"(^|\.)pornpics\.com$", host) and parts:
         if parts[0].lower() == "galleries" and len(parts) >= 2:
             return "gallery"  # one gallery of pictures
