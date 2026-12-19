@@ -1716,6 +1716,9 @@ def _worker(item: Item, cfg: Config) -> None:
 _EROME_RESERVED = {"a", "explore", "search", "user", "upload", "feed", "popular", "new", "hot", "login", "register",
                    "contact", "terms", "privacy", "dmca", "report", "tags", "tag", "faq", "about", "trending",
                    "models", "profile", "settings", "messages", "notifications", "favorites", "following"}
+# tube / album sites read with the generic profile-page reader (whole models, channels, tags, albums)
+_TUBE_RX = (r"(^|\.)(?:(?:xfree|bodgirls|balbums|pornzog|tubeorigin|twpornstars|bustysource|xfeed|bigassz|cammadam|"
+            r"zatube|boinkz)\.(?:com|st)|some\.porn)$")
 _VIDEO_WORDS = {"video", "videos", "watch", "v", "view", "embed", "clip", "clips", "movie", "movies", "play",
                 "player", "gif", "gifs"}
 MAX_COLLECTION = 3000
@@ -1760,19 +1763,24 @@ def _collection_kind_base(url: str) -> str:
             return "erome-profile"
     if re.search(r"(^|\.)mangadistrict\.com$", host) and parts and parts[0].lower() in ("title", "series", "manga", "webtoon", "read"):
         return "manga" if len(parts) >= 2 else ""
+    if re.search(r"(^|\.)pornpics\.com$", host) and parts:
+        if parts[0].lower() == "galleries" and len(parts) >= 2:
+            return "gallery"  # one gallery of pictures
+        if parts[0].lower() in ("pornstars", "channels", "tags", "search", "models", "categories") and len(parts) >= 2:
+            return "gdl-profile"  # every gallery of a performer / channel / tag
     if re.search(r"(^|\.)e-hentai\.org$", host) and len(parts) >= 3 and parts[0].lower() == "g" and parts[1].isdigit():
         return "gallery"  # one gallery of pictures
     if re.search(r"(^|\.)bunkrr?\.[a-z]{2,}$", host) and len(parts) >= 2 and parts[0].lower() == "a":
         return "bunkr-album"  # a whole folder of videos and pictures
     if host in ("redgifs.com", "www.redgifs.com") and len(parts) >= 2 and parts[0] == "users":
         return "redgifs-user"
-    if re.search(r"(^|\.)(?:xfree|bodgirls|balbums|pornzog|tubeorigin|twpornstars|bustysource)\.(?:com|st)$", host) and any(
+    if re.search(_TUBE_RX, host) and any(
             x.lower() in ("models", "model", "pornstars", "pornstar", "channels", "channel", "creators", "users",
                           "profile", "profiles", "performers", "girls", "tags", "categories", "category", "album", "albums",
                           "gallery", "galleries", "a", "u")
             for x in parts[:-1] if True) and len(parts) >= 2:
         return "listing:generic"
-    if len(parts) == 1 and re.search(r"(^|\.)(?:xfree|bodgirls|balbums|pornzog|tubeorigin|twpornstars|bustysource)\.(?:com|st)$", host) and parts[0].lower() not in _VIDEO_WORDS \
+    if len(parts) == 1 and re.search(_TUBE_RX, host) and parts[0].lower() not in _VIDEO_WORDS \
             and parts[0].lower() not in ("search", "tags", "categories", "login", "signup", "about", "terms", "privacy"):
         return "listing:generic"
     if len(parts) >= 2:
@@ -1780,7 +1788,7 @@ def _collection_kind_base(url: str) -> str:
         if re.search(r"(^|\.)pornhub\.(com|org|net)$", host) and first in ("model", "pornstar", "users", "channels",
                                                                           "playlist"):
             return "listing:pornhub"
-        if re.search(r"(^|\.)(?:xfree|bodgirls|balbums|pornzog|tubeorigin|twpornstars|bustysource)\.(?:com|st)$", host) and first not in _VIDEO_WORDS:
+        if re.search(_TUBE_RX, host) and first not in _VIDEO_WORDS:
             return "listing:generic"
         if re.search(r"(^|\.)redtube\.(com|net)$", host) and first in ("users", "pornstar", "channels", "channel",
                                                                      "playlist", "playlists"):

@@ -1,4 +1,9 @@
-Grabwave 2.60
+Grabwave 2.61
+
+New
+- More sites: whole model, channel, tag and album pages on seven additional sites can be downloaded in one go, and picture galleries and performer pages on pornpics.com.
+
+(2.60 notes below)
 
 Fixed
 - Closing Grabwave now always ends it, even when a download or the browser engine is slow to stop. Waiting on running downloads is capped at a few seconds in total.
