@@ -1,4 +1,9 @@
-Grabwave 2.56
+Grabwave 2.57
+
+New
+- A new tile layout for the home screen: a big paste tile, live speed, what is running, what was saved last, and the queue, all in one view. The light Lumen look is the default; the dark Nova look is in Help > Look.
+
+(2.56 notes below)
 
 New
 - Nova look: a dark, futuristic theme with neon glow, glass panels and gradient accents. Switch looks any time in Help > Look.

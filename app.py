@@ -25,7 +25,7 @@ import ui_extra as UI
 import licensing as LIC
 import updater as U
 
-VERSION = "2.56"
+VERSION = "2.57"
 
 try:  # the built-in browser needs Qt WebEngine (shipped with the PySide6 wheels)
     from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineScript, QWebEngineSettings
@@ -962,6 +962,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.browser.watchRequested.connect(self._watch)
         self.browser.home.grabRequested.connect(lambda u: self._add_url(u))
         self.shelf = UI.ShelfPage(mgr, self.thumbs)
+        self.browser.home.attach(mgr, self.thumbs, lambda: self.tabs[1].click())
         self.shelf.openRequested.connect(self._shelf_open)
         self.shelf.folderRequested.connect(self._shelf_folder)
         self.shelf.convertRequested.connect(self._shelf_convert)
@@ -2024,10 +2025,10 @@ def main():
     icon_file = resource_path("assets/grabwave.png")
     if icon_file.is_file():
         app.setWindowIcon(QtGui.QIcon(str(icon_file)))
-    if getattr(cfg, "look_rev", 0) < 1:  # one time: anyone on the first Lumen look moves to the new dark look
-        cfg.look_rev = 1
-        if getattr(cfg, "theme", "Classic") == "Lumen":
-            cfg.theme = "Nova"
+    if getattr(cfg, "look_rev", 0) < 2:  # one time: move to the tile layout (light Lumen; dark Nova stays in Help > Look)
+        cfg.look_rev = 2
+        if getattr(cfg, "theme", "Classic") in ("Lumen", "Nova"):
+            cfg.theme = "Lumen"
         try:
             cfg.save()
         except Exception:

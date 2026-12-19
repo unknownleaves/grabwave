@@ -78,6 +78,15 @@ QPushButton#chip:hover { border: 1px solid @pb@; background: @chiph@; }
 QPushButton#chipadd { border-radius: 20px; padding: 11px 22px; border: 1.5px dashed @dash@; background: rgba(108,99,255,0.08); color: @dashc@; }
 QFrame#pastebar { border: 2px solid @pb@; border-radius: 24px; background: @pbbg@; min-height: 64px; }
 QLineEdit#pasteedit { font-size: 17px; }
+QFrame#tile, QFrame#tilequeue { background: @glass@; border: 1px solid @gb@; border-radius: 26px; }
+QFrame#tilequeue { border: 1.5px dashed @dash@; background: rgba(108,99,255,0.08); }
+QFrame#tiledark { background: @darkbg@; border: none; border-radius: 26px; }
+QFrame#hero { background: @herobg@; border: 1.5px solid @pb@; border-radius: 30px; }
+QFrame#hero QFrame#pastebar { border-radius: 22px; min-height: 52px; }
+QFrame#hero QPushButton#chip { padding: 6px 12px; border-radius: 13px; font-size: 12px; }
+QFrame#hero QPushButton#chipadd { padding: 6px 12px; border-radius: 13px; font-size: 12px; }
+QFrame#tile QLabel, QFrame#tiledark QLabel, QFrame#hero QLabel, QFrame#tilequeue QLabel { background: transparent; }
+QScrollArea#bento, QScrollArea#bento > QWidget > QWidget { background: transparent; border: none; }
 QFrame#tray { background: @tray@; border: none; border-top: 1px solid @gb@; border-top-left-radius: 26px; border-top-right-radius: 26px; }
 QFrame#card, QFrame#toast { border-radius: 20px; border: 1px solid @gb@; background: @glass@; }
 QLineEdit, QPlainTextEdit { border-radius: 12px; border: 1px solid @line@; }
@@ -98,13 +107,16 @@ _LOOK = {
     "Lumen": dict(bg="qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #e9e4ff, stop:0.55 #f6f4fd, stop:1 #fdebe5)",
                   glass="rgba(255,255,255,0.85)", tray="rgba(255,255,255,0.72)", hover="rgba(255,255,255,0.7)",
                   gb="#ffffff", line="#e2defa", tabon="#1c1b33", pb="#4f46ff", pbbg="#ffffff", chiph="#ffffff",
-                  dash="#a9a3f0", dashc="#3b32d8", field="#ebe8fb"),
+                  dash="#a9a3f0", dashc="#3b32d8", field="#ebe8fb",
+                  darkbg="#1c1b33", herobg="qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 rgba(255,255,255,0.92), stop:1 rgba(240,236,255,0.85))"),
     "Nova": dict(bg="qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #0b0c24, stop:0.55 #070812, stop:1 #150a22)",
                  glass="rgba(24,28,66,0.72)", tray="rgba(14,17,40,0.85)", hover="rgba(120,130,255,0.16)",
                  gb="rgba(120,140,255,0.28)", line="#2a3163",
                  tabon="qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #5b6cff, stop:1 #a24bff)",
                  pb="#4fd8ff", pbbg="#0c0f26", chiph="rgba(79,216,255,0.14)",
-                 dash="#4d57b5", dashc="#9fd8ff", field="#0c0f22"),
+                 dash="#4d57b5", dashc="#9fd8ff", field="#0c0f22",
+                 darkbg="qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #151a46, stop:1 #0a0c24)",
+                 herobg="qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 rgba(30,36,92,0.85), stop:1 rgba(16,18,48,0.85))"),
 }
 
 
@@ -869,6 +881,280 @@ class AddSiteDialog(QtWidgets.QDialog):
         return name, u
 
 
+# ---- tile home (Lumen / Nova) -----------------------------------------------------------------------
+_ACTIVE = ("Downloading", "Recording", "Processing", "Waiting", "Checking")
+
+
+class _Thumb(QtWidgets.QWidget):
+    """A rounded picture: the real preview when there is one, else a gradient with a play mark."""
+
+    def __init__(self, height: int):
+        super().__init__()
+        self.setMinimumHeight(height)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+        self.item = None
+        self.pm = None
+        self.badge = ""
+
+    def paintEvent(self, e):
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.Antialiasing)
+        r = QtCore.QRectF(self.rect())
+        path = QtGui.QPainterPath()
+        path.addRoundedRect(r, 16, 16)
+        p.setClipPath(path)
+        if self.pm is not None:
+            p.drawPixmap(0, 0, cover_pixmap(self.pm, self.width(), self.height(), 16))
+        elif self.item is None:
+            p.fillRect(self.rect(), QtGui.QColor(TRACK))
+            paint_wavy(p, QtCore.QRectF(r.center().x() - 24, r.center().y() - 24, 48, 48), "sleepy",
+                       "#ffffff" if THEME == "Nova" else ACCENT)
+        else:
+            p.fillRect(self.rect(), poster_brush(r, self.item.id))
+            p.setPen(QtGui.QColor(255, 255, 255, 235))
+            p.setBrush(QtGui.QColor(255, 255, 255, 60))
+            c = r.center()
+            p.drawEllipse(c, 20, 20)
+            tri = QtGui.QPolygonF([QtCore.QPointF(c.x() - 5, c.y() - 9), QtCore.QPointF(c.x() - 5, c.y() + 9),
+                                   QtCore.QPointF(c.x() + 10, c.y())])
+            p.setPen(Qt.NoPen)
+            p.setBrush(QtGui.QColor(255, 255, 255, 240))
+            p.drawPolygon(tri)
+        if self.badge:
+            p.setClipping(False)
+            f = p.font()
+            f.setBold(True)
+            f.setPointSizeF(8.5)
+            p.setFont(f)
+            tw = p.fontMetrics().horizontalAdvance(self.badge) + 18
+            br = QtCore.QRectF(10, 10, tw, 22)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QtGui.QColor(255, 255, 255, 235))
+            p.drawRoundedRect(br, 11, 11)
+            p.setPen(QtGui.QColor("#1c1b33"))
+            p.drawText(br, Qt.AlignCenter, self.badge)
+
+
+class _Bar(QtWidgets.QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(8)
+        self.frac = 0.0
+
+    def paintEvent(self, e):
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.Antialiasing)
+        r = QtCore.QRectF(self.rect())
+        p.setPen(Qt.NoPen)
+        p.setBrush(QtGui.QColor(TRACK))
+        p.drawRoundedRect(r, 4, 4)
+        if self.frac > 0:
+            fw = QtCore.QRectF(r.left(), r.top(), max(8.0, r.width() * min(1.0, self.frac)), r.height())
+            g = QtGui.QLinearGradient(fw.left(), 0, fw.right(), 0)
+            g.setColorAt(0, QtGui.QColor("#4fd8ff" if THEME == "Nova" else "#4f46ff"))
+            g.setColorAt(1, QtGui.QColor("#b36bff"))
+            p.setBrush(QtGui.QBrush(g))
+            p.drawRoundedRect(fw, 4, 4)
+
+
+class _Ring(QtWidgets.QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(92, 92)
+        self.frac = 0.0
+
+    def paintEvent(self, e):
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.Antialiasing)
+        r = QtCore.QRectF(8, 8, 76, 76)
+        pen = QtGui.QPen(QtGui.QColor(255, 255, 255, 30), 10)
+        pen.setCapStyle(Qt.RoundCap)
+        p.setPen(pen)
+        p.drawArc(r, 0, 360 * 16)
+        if self.frac > 0:
+            g = QtGui.QConicalGradient(r.center(), 90)
+            g.setColorAt(0, QtGui.QColor("#4fd8ff"))
+            g.setColorAt(1, QtGui.QColor("#8dffd0"))
+            pen = QtGui.QPen(QtGui.QBrush(g), 10)
+            pen.setCapStyle(Qt.RoundCap)
+            p.setPen(pen)
+            p.drawArc(r, 90 * 16, -int(360 * 16 * min(1.0, self.frac)))
+
+
+def _lab(text: str, css: str = "") -> QtWidgets.QLabel:
+    lb = QtWidgets.QLabel(text)
+    lb.setStyleSheet(css)
+    lb.setWordWrap(True)
+    return lb
+
+
+class _ItemTile(QtWidgets.QFrame):
+    """One running download or recording."""
+    clicked = QtCore.Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("tile")
+        self.setMinimumHeight(160)
+        lay = QtWidgets.QVBoxLayout(self)
+        lay.setContentsMargins(14, 14, 14, 14)
+        lay.setSpacing(6)
+        self.thumb = _Thumb(70)
+        lay.addWidget(self.thumb, 1)
+        self.title = QtWidgets.QLabel("")
+        self.title.setStyleSheet("font-weight: 800; font-size: 14px;")
+        lay.addWidget(self.title)
+        self.sub = QtWidgets.QLabel("")
+        self.sub.setStyleSheet(f"color: {MUTED}; font-size: 12px;")
+        lay.addWidget(self.sub)
+        self.bar = _Bar()
+        lay.addWidget(self.bar)
+
+    def show_item(self, it, pm) -> None:
+        self.thumb.item, self.thumb.pm = it, pm
+        self.thumb.badge = "LIVE" if it.kind == "live" else ""
+        fm = self.title.fontMetrics()
+        self.title.setText(fm.elidedText(it.title, Qt.ElideRight, max(80, self.width() - 36)))
+        txt, col = status_line(it)
+        self.sub.setText(txt)
+        self.sub.setStyleSheet(f"color: {col}; font-size: 12px; font-weight: {'700' if it.status == 'Recording' else '500'};")
+        self.bar.setVisible(it.kind != "live")
+        self.bar.frac = (it.done / it.total) if it.total else 0.0
+        self.thumb.update()
+        self.bar.update()
+
+    def show_empty(self, text: str) -> None:
+        self.thumb.item, self.thumb.pm, self.thumb.badge = None, None, ""
+        self.title.setText(text)
+        self.sub.setText("")
+        self.bar.setVisible(False)
+        self.thumb.update()
+
+    def mousePressEvent(self, e):
+        self.clicked.emit()
+
+
+class BentoPanel(QtWidgets.QWidget):
+    """The tile layout under the headline: speed, what is running, what was saved, what is waiting."""
+    shelfRequested = QtCore.Signal()
+
+    def __init__(self, mgr: E.Manager, thumbs: ThumbCache, hero: QtWidgets.QWidget):
+        super().__init__()
+        self.mgr, self.thumbs = mgr, thumbs
+        g = QtWidgets.QGridLayout(self)
+        g.setContentsMargins(0, 0, 0, 0)
+        g.setSpacing(16)
+        # speed (dark) tile
+        self.speed = QtWidgets.QFrame()
+        self.speed.setObjectName("tiledark")
+        sl = QtWidgets.QVBoxLayout(self.speed)
+        sl.setContentsMargins(20, 16, 20, 16)
+        sl.addWidget(_lab("Right now", "color: #9fb0ff; font-size: 12px; font-weight: 700;"))
+        row = QtWidgets.QHBoxLayout()
+        self.ring = _Ring()
+        row.addWidget(self.ring)
+        col = QtWidgets.QVBoxLayout()
+        col.setSpacing(0)
+        self.big = QtWidgets.QLabel("0")
+        self.big.setStyleSheet("color: #ffffff; font-size: 34px; font-weight: 800;")
+        self.bigsub = QtWidgets.QLabel("MB/s")
+        self.bigsub.setStyleSheet("color: #8dffd0; font-size: 12px; font-weight: 600;")
+        col.addStretch(1)
+        col.addWidget(self.big)
+        col.addWidget(self.bigsub)
+        col.addStretch(1)
+        row.addLayout(col, 1)
+        sl.addLayout(row, 1)
+        self.speedfoot = QtWidgets.QLabel("")
+        self.speedfoot.setStyleSheet("color: #aeb8e8; font-size: 12px;")
+        sl.addWidget(self.speedfoot)
+        self.a = _ItemTile()
+        self.b = _ItemTile()
+        for t in (self.a, self.b):
+            t.clicked.connect(lambda: None)
+        self.queue = QtWidgets.QFrame()
+        self.queue.setObjectName("tilequeue")
+        ql = QtWidgets.QVBoxLayout(self.queue)
+        ql.setAlignment(Qt.AlignCenter)
+        self.qn = QtWidgets.QLabel("0")
+        self.qn.setAlignment(Qt.AlignCenter)
+        self.qn.setStyleSheet(f"font-size: 34px; font-weight: 800; color: {ACCENT if THEME == 'Lumen' else '#9fd8ff'};")
+        self.qt = QtWidgets.QLabel("nothing waiting")
+        self.qt.setAlignment(Qt.AlignCenter)
+        self.qt.setStyleSheet(f"font-size: 12px; font-weight: 600; color: {ACCENT if THEME == 'Lumen' else '#9fd8ff'};")
+        ql.addWidget(self.qn)
+        ql.addWidget(self.qt)
+        self.recent = [_ItemTile() for _ in range(3)]
+        for t in self.recent:
+            t.clicked.connect(self.shelfRequested.emit)
+            t.setCursor(Qt.PointingHandCursor)
+        self.shelf = QtWidgets.QFrame()
+        self.shelf.setObjectName("tile")
+        self.shelf.setCursor(Qt.PointingHandCursor)
+        shl = QtWidgets.QVBoxLayout(self.shelf)
+        shl.setAlignment(Qt.AlignCenter)
+        self.sn = QtWidgets.QLabel("0")
+        self.sn.setAlignment(Qt.AlignCenter)
+        self.sn.setStyleSheet("font-size: 34px; font-weight: 800;")
+        st = QtWidgets.QLabel("saved on your shelf")
+        st.setAlignment(Qt.AlignCenter)
+        st.setStyleSheet(f"font-size: 12px; font-weight: 600; color: {MUTED};")
+        shl.addWidget(self.sn)
+        shl.addWidget(st)
+        self.shelf.mousePressEvent = lambda e: self.shelfRequested.emit()
+        self.speed.setMinimumHeight(160)
+        self.queue.setMinimumHeight(160)
+        g.addWidget(hero, 0, 0, 2, 2)
+        g.addWidget(self.a, 0, 2)
+        g.addWidget(self.speed, 0, 3)
+        g.addWidget(self.b, 1, 2)
+        g.addWidget(self.queue, 1, 3)
+        g.addWidget(self.recent[0], 2, 0)
+        g.addWidget(self.recent[1], 2, 1)
+        g.addWidget(self.recent[2], 2, 2)
+        g.addWidget(self.shelf, 2, 3)
+        for r in range(3):
+            g.setRowStretch(r, 1)
+        for c in range(4):
+            g.setColumnStretch(c, 1)
+        thumbs.ready.connect(lambda _i: self.refresh())
+        self.refresh()
+
+    def refresh(self) -> None:
+        items = list(self.mgr.items)
+        active = [i for i in items if i.status in _ACTIVE]
+        active.sort(key=lambda i: (i.status != "Recording", i.status in ("Checking", "Waiting"), -i.added))
+        for tile, it in zip((self.a, self.b), active + [None, None]):
+            if it is None:
+                tile.show_empty("Nothing running" if tile is self.a else "Room for more")
+            else:
+                tile.show_item(it, self.thumbs.get(it))
+        spd = sum(i.speed or 0 for i in active)
+        mb = spd / 1_048_576
+        self.big.setText(f"{mb:.1f}" if mb else "0")
+        done = sum(i.done for i in active if i.total)
+        tot = sum(i.total for i in active if i.total)
+        self.ring.frac = (done / tot) if tot else (0.25 if active else 0.0)
+        self.ring.update()
+        waiting = sum(1 for i in items if i.status in ("Queued", "Retry later"))
+        saved = [i for i in items if i.status == "Completed"]
+        self.bigsub.setText(f"MB/s across {len(active)}" if active else "MB/s  ·  idle")
+        self.speedfoot.setText(f"{waiting} waiting  ·  {len(saved)} saved")
+        self.qn.setText(f"+{waiting}" if waiting else "0")
+        self.qt.setText("waiting in the queue" if waiting else "nothing waiting")
+        self.sn.setText(str(len(saved)))
+        saved.sort(key=lambda i: -i.added)
+        for tile, it in zip(self.recent, saved + [None, None, None]):
+            if it is None:
+                tile.show_empty("Saved items show here")
+            else:
+                tile.show_item(it, self.thumbs.get(it))
+                tile.thumb.badge = it.info or "Saved"
+                tile.sub.setText(status_line(it)[0])
+                tile.sub.setStyleSheet(f"color: {MUTED}; font-size: 12px;")
+                tile.bar.setVisible(False)
+
+
 class HomePage(QtWidgets.QWidget):
     siteClicked = QtCore.Signal(str)
     grabRequested = QtCore.Signal(str)
@@ -884,6 +1170,12 @@ class HomePage(QtWidgets.QWidget):
     def __init__(self, cfg: E.Config):
         super().__init__()
         self.cfg = cfg
+        self._clip_url = ""
+        self.panel = None
+        self._per_row = 5
+        if THEME in LIKE:
+            self._init_bento()
+            return
         outer = QtWidgets.QVBoxLayout(self)
         outer.setContentsMargins(24, 0, 24, 0)
         outer.addStretch(2)
@@ -927,8 +1219,90 @@ class HomePage(QtWidgets.QWidget):
         self._clip_url = ""
         self.rebuild()
 
+    def _init_bento(self) -> None:
+        self._per_row = 4
+        root = QtWidgets.QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        sa = QtWidgets.QScrollArea()
+        sa.setObjectName("bento")
+        sa.setWidgetResizable(True)
+        sa.setFrameShape(QtWidgets.QFrame.NoFrame)
+        sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        body = QtWidgets.QWidget()
+        body.setObjectName("bentobody")
+        body.setStyleSheet("#bentobody { background: transparent; }")
+        sa.setWidget(body)
+        root.addWidget(sa)
+        v = QtWidgets.QVBoxLayout(body)
+        v.setContentsMargins(26, 8, 26, 20)
+        v.setSpacing(16)
+        hero = QtWidgets.QFrame()
+        hero.setObjectName("hero")
+        hl = QtWidgets.QVBoxLayout(hero)
+        hl.setContentsMargins(34, 26, 34, 26)
+        hl.setSpacing(4)
+        eb = QtWidgets.QLabel("NEW GRAB")
+        eb.setStyleSheet(f"color: {ACCENT if THEME == 'Lumen' else '#7fe3ff'}; font-size: 11px; font-weight: 800; letter-spacing: 2px;")
+        hl.addWidget(eb)
+        self.greeting = QtWidgets.QLabel("Drop a link.\nGet the best copy.")
+        self.greeting.setStyleSheet(f"font-size: 38px; font-weight: 800; color: {INK};")
+        hl.addWidget(self.greeting)
+        sub = QtWidgets.QLabel("Videos, whole profiles, albums, live rooms. Grabwave picks the highest quality and keeps it tidy.")
+        sub.setWordWrap(True)
+        sub.setStyleSheet(f"color: {MUTED}; font-size: 13px;")
+        hl.addWidget(sub)
+        hl.addSpacing(10)
+        bar = QtWidgets.QFrame()
+        bar.setObjectName("pastebar")
+        bar.setFixedHeight(60)
+        glow(bar)
+        bl = QtWidgets.QHBoxLayout(bar)
+        bl.setContentsMargins(14, 4, 6, 4)
+        self.paste = QtWidgets.QLineEdit()
+        self.paste.setObjectName("pasteedit")
+        self.paste.setPlaceholderText("Paste a link, or search the web")
+        self.paste.returnPressed.connect(self._go)
+        bl.addWidget(self.paste, 1)
+        go = QtWidgets.QPushButton("Grab it")
+        go.setObjectName("primary")
+        go.setCursor(Qt.PointingHandCursor)
+        go.clicked.connect(self._go)
+        bl.addWidget(go)
+        hl.addWidget(bar)
+        self.hint = QtWidgets.QLabel("")
+        self.hint.setStyleSheet(f"color: {ACCENT if THEME == 'Lumen' else '#7fe3ff'}; font-weight: 600;")
+        self.hint.setFixedHeight(22)
+        hl.addWidget(self.hint)
+        self.chips = QtWidgets.QVBoxLayout()
+        self.chips.setSpacing(8)
+        hl.addLayout(self.chips)
+        hl.addStretch(1)
+        self.hero = hero
+        self.v = v
+        v.addWidget(hero)
+        v.addStretch(1)
+        self.rebuild()
+
+    def attach(self, mgr: E.Manager, thumbs: ThumbCache, open_shelf=None) -> None:
+        """Give the tile home the live download list (tile look only)."""
+        if THEME not in LIKE or self.panel is not None:
+            return
+        self.v.removeWidget(self.hero)
+        while self.v.count():
+            self.v.takeAt(0)
+        self.panel = BentoPanel(mgr, thumbs, self.hero)
+        if open_shelf:
+            self.panel.shelfRequested.connect(open_shelf)
+        self.v.addWidget(self.panel)
+        self.v.addStretch(1)
+        self._tick = QtCore.QTimer(self)
+        self._tick.timeout.connect(lambda: self.isVisible() and self.panel.refresh())
+        self._tick.start(1000)
+
     # greeting by time of day
     def showEvent(self, e):
+        if self.panel is not None:
+            self.panel.refresh()
         h = time.localtime().tm_hour
         part = "morning" if h < 12 else "afternoon" if h < 18 else "evening"
         self.greeting.setText("Drop a link.\nGet the best copy." if THEME in LIKE else f"Good {part}. Where to?")
@@ -991,11 +1365,12 @@ class HomePage(QtWidgets.QWidget):
             rs.triggered.connect(self._restore_sites)
             add.addAction(rs)
         widgets.append(add)
-        for r in range(0, len(widgets), 5):
+        for r in range(0, len(widgets), self._per_row):
             row = QtWidgets.QHBoxLayout()
             row.setSpacing(12)
-            row.addStretch(1)
-            for w in widgets[r:r + 5]:
+            if self.panel is None and THEME not in LIKE:
+                row.addStretch(1)
+            for w in widgets[r:r + self._per_row]:
                 row.addWidget(w)
             row.addStretch(1)
             self.chips.addLayout(row)
