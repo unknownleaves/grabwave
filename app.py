@@ -25,7 +25,7 @@ import ui_extra as UI
 import licensing as LIC
 import updater as U
 
-VERSION = "2.57"
+VERSION = "2.58"
 
 try:  # the built-in browser needs Qt WebEngine (shipped with the PySide6 wheels)
     from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineScript, QWebEngineSettings
@@ -1063,9 +1063,12 @@ class MainWindow(QtWidgets.QMainWindow):
                 hm.addAction("Buy Grabwave…", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl(LIC.BUY_URL)))
         hm.addSeparator()
         tm = hm.addMenu("Look")
+        self.look_actions = {}
         for _name, _hint in (("Classic", "Classic (cream)"), ("Lumen", "Lumen (light glass)"), ("Nova", "Nova (dark neon)")):
             _act = tm.addAction(_hint)
             _act.setCheckable(True)
+            _act.setData(_name)
+            self.look_actions[_name] = _act
             _act.setChecked(getattr(self.cfg, "theme", "Classic") == _name)
             _act.triggered.connect(lambda _=False, n=_name: self._set_theme(n))
         hm.addSeparator()
@@ -1497,14 +1500,84 @@ class MainWindow(QtWidgets.QMainWindow):
         self.statusBar().showMessage("Added to downloads", 2500)
 
     def _set_theme(self, name: str) -> None:
+        """Change the look: the window fades out, Grabwave starts itself again and fades back in right where it was."""
+        if name == getattr(self.cfg, "theme", "Classic"):
+            return
+        busy = [i for i in self.mgr.items if i.status in E.RUNNING_STATES]
+        if busy:
+            ok = QtWidgets.QMessageBox.question(
+                self, "Change the look",
+                f"{len(busy)} download(s) are running. Grabwave will pause them, change the look and carry on by itself "
+                "in a second. Change it now?")
+            if ok != QtWidgets.QMessageBox.Yes:
+                for act in self.look_actions.values():
+                    act.setChecked(act.data() == self.cfg.theme)
+                return
+        g = self.geometry()
+        self.cfg.win_state = (f"{g.x()},{g.y()},{g.width()},{g.height()},"
+                              f"{int(self.isMaximized())},{self.pages.currentIndex()}")
+        self.cfg.relaunch_resume = [i.id for i in busy]
         self.cfg.theme = name
         self.cfg.save()
-        UI.apply_theme(name)
-        QtWidgets.QApplication.instance().setStyleSheet(UI.build_style())
-        for w in QtWidgets.QApplication.allWidgets():
-            w.update()
-        QtWidgets.QMessageBox.information(self, "Look changed",
-                                          f"The {name} look is on. Restart Grabwave once so every corner picks it up.")
+        self._quitting = True
+        anim = QtCore.QPropertyAnimation(self, b"windowOpacity", self)
+        anim.setDuration(160)
+        anim.setStartValue(1.0)
+        anim.setEndValue(0.0)
+        anim.finished.connect(self._relaunch)
+        self._fade = anim
+        anim.start()
+
+    def _relaunch(self) -> None:
+        import subprocess
+        args = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, str(Path(__file__).resolve())]
+        kw = {}
+        if os.name == "nt":
+            kw["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        else:
+            kw["start_new_session"] = True
+        try:
+            subprocess.Popen(args + ["--wait-pid", str(os.getpid())], close_fds=True, **kw)
+        except Exception as ex:
+            E.LOG.error("relaunch failed: %s", ex)
+            self.setWindowOpacity(1.0)
+            self._quitting = False
+            QtWidgets.QMessageBox.information(self, "Look changed", "Close and open Grabwave once to see the new look.")
+            return
+        self.close()
+        QtCore.QTimer.singleShot(4000, lambda: os._exit(0))
+
+    def restore_after_look(self) -> None:
+        """Come back where the window was before a look change."""
+        st = getattr(self.cfg, "win_state", "")
+        resume = list(getattr(self.cfg, "relaunch_resume", []) or [])
+        if not st and not resume:
+            return
+        self.cfg.win_state = ""
+        self.cfg.relaunch_resume = []
+        try:
+            self.cfg.save()
+        except Exception:
+            pass
+        try:
+            x, y, w, h, mx, tab = [int(v) for v in st.split(",")]
+            self.setGeometry(x, y, w, h)
+            if mx:
+                self.showMaximized()
+            if 0 <= tab < len(self.tabs):
+                self.tabs[tab].click()
+        except Exception:
+            pass
+        for it in self.mgr.items:
+            if it.id in resume:
+                self.mgr.resume(it)
+        self.setWindowOpacity(0.0)
+        anim = QtCore.QPropertyAnimation(self, b"windowOpacity", self)
+        anim.setDuration(220)
+        anim.setStartValue(0.0)
+        anim.setEndValue(1.0)
+        self._fade = anim
+        anim.start()
 
     def _copy_diagnostics(self):
         QtWidgets.QApplication.clipboard().setText(E.diagnostics(VERSION))
@@ -1994,10 +2067,33 @@ class MainWindow(QtWidgets.QMainWindow):
         e.accept()
 
 
+def _wait_for_exit(pid: int, limit: float = 20.0) -> None:
+    """Wait until the process `pid` has ended (its browser engine must let go of the saved files first)."""
+    if os.name == "nt":
+        import ctypes
+        h = ctypes.windll.kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if h:
+            ctypes.windll.kernel32.WaitForSingleObject(h, int(limit * 1000))
+            ctypes.windll.kernel32.CloseHandle(h)
+        return
+    end = time.time() + limit
+    while time.time() < end:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return
+        time.sleep(0.1)
+
+
 def main():
     print(f"Grabwave {VERSION} running from {Path(__file__).resolve()}")
     # Qt 6.10+ marks invalidateFilter() deprecated; it still works and the notice only adds noise
     warnings.filterwarnings("ignore", message=".*invalidateFilter.*", category=DeprecationWarning)
+    if "--wait-pid" in sys.argv:  # started by a look change: let the old window finish closing first
+        try:
+            _wait_for_exit(int(sys.argv[sys.argv.index("--wait-pid") + 1]))
+        except Exception:
+            time.sleep(1.5)
     E.activate_ytdlp_update()  # use a newer downloaded yt-dlp if the user updated it (must run before any import)
     cfg = E.Config.load()
     E.apply_priority(cfg)
@@ -2038,6 +2134,7 @@ def main():
     mgr = E.Manager(cfg)
     w = MainWindow(mgr)
     w.show()
+    w.restore_after_look()
     sys.exit(app.exec())
 
 

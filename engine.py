@@ -383,6 +383,8 @@ class Config:
     hidden_sites: list = field(default_factory=list)
     theme: str = "Classic"
     look_rev: int = 0
+    win_state: str = ""        # window place kept across a look change: "x,y,w,h,maximized,tab"
+    relaunch_resume: list = field(default_factory=list)  # downloads to start again after a look change
     proxy: str = ""
     live_quality: str = "best"
     remux_mp4: bool = True

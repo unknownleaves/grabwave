@@ -1,4 +1,9 @@
-Grabwave 2.57
+Grabwave 2.58
+
+Improved
+- Changing the look (Help > Look) is now smooth: the window fades, Grabwave reopens itself in about a second at the same size, place and tab, and any running downloads carry on. No more "restart once" message.
+
+(2.57 notes below)
 
 New
 - A new tile layout for the home screen: a big paste tile, live speed, what is running, what was saved last, and the queue, all in one view. The light Lumen look is the default; the dark Nova look is in Help > Look.
