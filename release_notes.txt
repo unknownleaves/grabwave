@@ -1,4 +1,9 @@
-Grabwave 2.59
+Grabwave 2.60
+
+Fixed
+- Closing Grabwave now always ends it, even when a download or the browser engine is slow to stop. Waiting on running downloads is capped at a few seconds in total.
+
+(2.59 notes below)
 
 Fixed
 - Adding or removing a shortcut on the home screen now updates it correctly in the new tile layout.

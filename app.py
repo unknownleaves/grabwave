@@ -14,6 +14,7 @@ import os
 import subprocess
 import warnings
 import sys
+import logging
 import time
 from pathlib import Path
 
@@ -25,7 +26,7 @@ import ui_extra as UI
 import licensing as LIC
 import updater as U
 
-VERSION = "2.59"
+VERSION = "2.60"
 
 try:  # the built-in browser needs Qt WebEngine (shipped with the PySide6 wheels)
     from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineScript, QWebEngineSettings
@@ -2061,10 +2062,15 @@ class MainWindow(QtWidgets.QMainWindow):
                     QtWidgets.QSystemTrayIcon.Information, 6000)
             return
         self.timer.stop()
-        self.mgr.shutdown()
+        try:
+            self.mgr.shutdown()
+        except Exception as ex:
+            E.LOG.error("shutdown: %s", ex)
         if self.tray_icon is not None:
             self.tray_icon.hide()
         e.accept()
+        # whatever is still running (browser engine helpers, a stuck download thread) must not keep Grabwave alive
+        QtCore.QTimer.singleShot(2500, lambda: os._exit(0))
 
 
 def _wait_for_exit(pid: int, limit: float = 20.0) -> None:
@@ -2135,7 +2141,12 @@ def main():
     w = MainWindow(mgr)
     w.show()
     w.restore_after_look()
-    sys.exit(app.exec())
+    code = app.exec()
+    try:
+        logging.shutdown()
+    except Exception:
+        pass
+    os._exit(code)
 
 
 if __name__ == "__main__":

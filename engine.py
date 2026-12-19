@@ -2739,8 +2739,9 @@ class Manager:
     def shutdown(self) -> None:
         for it in self.items:
             self.request_stop(it, "pause")
+        end = time.time() + 6.0  # one shared wait, not 8 seconds per download
         for t in list(self._threads.values()):
-            t.join(timeout=8)
+            t.join(timeout=max(0.05, end - time.time()))
         self.save()
 
     # --- persistence ------------------------------------------------------
