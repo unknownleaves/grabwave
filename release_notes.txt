@@ -1,4 +1,9 @@
-Grabwave 2.58
+Grabwave 2.59
+
+Fixed
+- Adding or removing a shortcut on the home screen now updates it correctly in the new tile layout.
+
+(2.58 notes below)
 
 Improved
 - Changing the look (Help > Look) is now smooth: the window fades, Grabwave reopens itself in about a second at the same size, place and tab, and any running downloads carry on. No more "restart once" message.

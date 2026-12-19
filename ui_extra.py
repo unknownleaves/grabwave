@@ -1336,7 +1336,10 @@ class HomePage(QtWidgets.QWidget):
                 while lay.count():
                     w = lay.takeAt(0).widget()
                     if w:
+                        w.hide()
+                        w.setParent(None)
                         w.deleteLater()
+            lay.deleteLater() if lay is not None else None
         palette = ["#5b3df5", "#0e9f8e", "#d9534f", "#2d7ff9", "#e08a00", "#7a4fd1", "#2f9e44", "#c2255c"]
         hidden = set(getattr(self.cfg, "hidden_sites", []) or [])
         entries = [(n, u, (lambda c: "#e9edff" if THEME == "Nova" and c == "#26231f" else c)(SITE_DOTS.get(n, "#7a7a7a")), False) for n, u in self.DEFAULT_SITES if n not in hidden]
