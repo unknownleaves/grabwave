@@ -1,4 +1,9 @@
-Grabwave 2.63
+Grabwave 2.64
+
+Fixed
+- If Grabwave's list of trusted certificates is missing or unreadable (secure connections failed with "curl: (77)"), Grabwave now rebuilds it from the system store by itself.
+
+(2.63 notes below)
 
 New
 - One more picture site: galleries (and its list pages) download in one go.

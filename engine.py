@@ -73,6 +73,61 @@ def config_dir() -> Path:
     return d
 
 
+def ensure_ca_bundle(force: bool = False) -> str:
+    """Grabwave ships a list of trusted certificate authorities (certifi). If that file is missing or unreadable
+    (a half-finished install, an antivirus that removed it), every secure connection fails with curl error 77.
+    Then build a replacement from the system's own store and point every library at it. Returns the file in use."""
+    import ssl
+    try:
+        import certifi
+        cur = certifi.where()
+        if not force and os.path.isfile(cur) and os.path.getsize(cur) > 10000 and os.access(cur, os.R_OK):
+            return cur
+    except Exception:  # noqa: BLE001
+        certifi = None
+    pems = []
+    if os.name == "nt":
+        for store in ("ROOT", "CA"):
+            try:
+                for der, enc, _trust in ssl.enum_certificates(store):
+                    if enc == "x509_asn":
+                        pems.append(ssl.DER_cert_to_PEM_cert(der))
+            except Exception:  # noqa: BLE001
+                pass
+    for p in (ssl.get_default_verify_paths().cafile, "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
+              "/etc/ssl/cert.pem"):
+        try:
+            if p and os.path.isfile(p):
+                pems.append(Path(p).read_text(errors="ignore"))
+                break
+        except Exception:  # noqa: BLE001
+            pass
+    if not pems:
+        return ""
+    out = config_dir() / "cacert.pem"
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text("\n".join(pems), encoding="ascii", errors="ignore")
+    except Exception:  # noqa: BLE001
+        return ""
+    for k in ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"):
+        os.environ[k] = str(out)
+    try:
+        import certifi
+        import certifi.core
+        certifi.where = certifi.core.where = lambda: str(out)
+    except Exception:  # noqa: BLE001
+        pass
+    logging.getLogger("grabwave").warning("certificate list was missing; using %s built from the system store", out)
+    return str(out)
+
+
+try:
+    ensure_ca_bundle()
+except Exception:  # noqa: BLE001
+    pass
+
+
 # ----------------------------------------------------------------------------
 # Log file and diagnostics (Help > Copy diagnostics)
 # ----------------------------------------------------------------------------
