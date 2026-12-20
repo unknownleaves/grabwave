@@ -1,4 +1,9 @@
-Grabwave 2.65
+Grabwave 2.66
+
+Improved
+- When an album, gallery or manga page cannot be read, Grabwave now says why (in Details) instead of the confusing "Unsupported URL".
+
+(2.65 notes below)
 
 Improved
 - Your list of links is now protected: saved safely with a backup copy, read entry by entry, and written once more just before an update installs. A damaged entry can no longer empty the list.

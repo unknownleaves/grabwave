@@ -575,6 +575,7 @@ class Item:
         self.attempts = 0      # automatic second tries used
         self.retry_at = 0.0    # when the next automatic try starts
         self._pending = None  # result of looking for the videos on a collection page
+        self._why = ""
 
     def to_json(self) -> dict:
         keys = ("id", "url", "kind", "outdir", "referer", "filename", "title", "status", "done", "total",
@@ -2515,6 +2516,9 @@ def _safe_name(t: str) -> str:
     return re.sub(r'[\\/:*?"<>|%\r\n\t]', "", t or "").strip()[:140].strip(" .")
 
 
+_EXPAND_WHY: dict = {}   # url -> why the page readers found nothing (shown to the user instead of a vague message)
+
+
 def expand_collection(url: str, cfg: Config) -> tuple[str, list]:
     """Every video on an album / profile / channel page -> (group title, [entry dict, ...]).
     Tries Grabwave's own page reader first, then yt-dlp, then gallery-dl. Empty list = not a collection."""
@@ -2529,11 +2533,13 @@ def expand_collection(url: str, cfg: Config) -> tuple[str, list]:
               "gdl-profile": [_gallery_entries],
               "redgifs-user": [_redgifs_api, _ytdlp_flat, _gdl_entries]}.get(
         kind, [_ytdlp_flat, _listing_scrape, _gdl_entries])
+    _EXPAND_WHY.pop(url, None)
     for fn in routes:
         try:
             title, ents = fn(url, cfg)
         except Exception as ex:  # noqa: BLE001
             LOG.info("page reader %s failed for %s: %s", getattr(fn, "__name__", fn), url, str(ex)[:200])
+            _EXPAND_WHY[url] = f"{type(ex).__name__}: {_ANSI.sub('', str(ex))[:400]}"
             continue
         seen, uniq = set(), []
         for e in ents:
@@ -2547,6 +2553,7 @@ def expand_collection(url: str, cfg: Config) -> tuple[str, list]:
                                               "creators", "pornstars", "playlist")]
                 title = segs[-1].replace("-", " ").replace("_", " ") if segs else ""
             return title, uniq[:MAX_COLLECTION]
+    _EXPAND_WHY.setdefault(url, "the page was read but it listed no files")
     return "", []
 
 
@@ -2620,12 +2627,24 @@ class Manager:
             title, ents = "", []
         have = {e["url"] for e in dom}
         it._dom_html = ""
+        it._why = _EXPAND_WHY.pop(it.url, "")
         it._pending = (title, dom + [e for e in ents if e["url"] not in have])
 
     def _apply_expansion(self, it: Item) -> None:
         title, ents = it._pending
         it._pending = None
         if it not in self.items:  # removed while looking
+            return
+        if not ents and collection_kind(it.url) in ("bunkr-album", "gallery", "gdl-profile", "manga"):
+            # these pages are never one video: say what went wrong instead of trying yt-dlp, which only answers "Unsupported URL"
+            it.status, it.title = "Failed", it.url
+            it.error = ("Grabwave could not read the list of files on this page.\n"
+                        f"Reason: {getattr(it, '_why', '') or 'no files were listed'}\n\n"
+                        "Common causes: the album was removed or is empty, the site is blocking this connection "
+                        "(try Settings > Use cookies from browser, or a VPN), or the site changed. "
+                        "Open the link in the Browse tab to check that the album still loads.")
+            self.notice = "Couldn't read that album. Right-click it > Details for the reason."
+            self.save()
             return
         if not ents:
             it.status, it.title = "Queued", it.url  # fall back to the normal single-page route
