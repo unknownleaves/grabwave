@@ -1268,6 +1268,12 @@ def _download_once(item: Item, cfg: Config, url: str, referer: str, is_alt: bool
     except Exception as e:  # noqa: BLE001
         # file-name trouble (odd characters, emoji, a drive that refuses the name): retry with a plain name
         msg = str(e)
+        if not item.stop.is_set() and "audio codec" in msg and _mp3_fallback(item):
+            info = None  # the video was saved; Grabwave made the MP3 itself
+            shutil.rmtree(tmpdir, ignore_errors=True)
+            if item.total:
+                item.done = item.total
+            return
         if item.stop.is_set() or not ("Errno 2" in msg or "Errno 22" in msg or "No such file" in msg
                                       or "Invalid argument" in msg):
             raise  # (partial files stay in the local work folder so Resume can continue them)
@@ -1283,6 +1289,40 @@ def _download_once(item: Item, cfg: Config, url: str, referer: str, is_alt: bool
             item.path = rd[0]["filepath"]
     if item.total:
         item.done = item.total
+
+
+def _mp3_fallback(item: Item) -> bool:
+    """yt-dlp could not read the audio codec of the saved file (its ffprobe step): convert with ffmpeg directly.
+    Returns True when the MP3 exists. Raises a plain explanation when the file has no sound at all."""
+    src = item.path or ""
+    ff = find_ffmpeg()
+    if not ff or not src or not os.path.isfile(src):
+        return False
+    out = str(Path(src).with_suffix(".mp3"))
+    if out == src:
+        return False
+    r = subprocess.run([ff, "-y", "-loglevel", "error", "-i", src, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", out],
+                       capture_output=True, text=True, timeout=3600,
+                       creationflags=(0x08000000 if os.name == "nt" else 0))
+    if r.returncode == 0 and os.path.isfile(out) and os.path.getsize(out) > 1000:
+        try:
+            os.remove(src)
+        except OSError:
+            pass
+        item.path = out
+        LOG.info("mp3 made with ffmpeg directly: %s", out)
+        return True
+    try:
+        if os.path.isfile(out):
+            os.remove(out)
+    except OSError:
+        pass
+    low = (r.stderr or "").lower()
+    if "does not contain any stream" in low or "matches no streams" in low or "no audio" in low:
+        raise RuntimeError("This video has no sound track, so it can't be saved as MP3. Change the format "
+                           "(bottom left) to MP4 and add the link again. The video was saved as " + src)
+    raise RuntimeError("The downloaded file could not be read as audio/video (" + (r.stderr or "").strip()[:200] +
+                       "). The site may have sent a page instead of a video. The file is at " + src)
 
 
 def _channel_name(url: str) -> str:

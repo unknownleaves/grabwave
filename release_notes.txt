@@ -1,4 +1,9 @@
-Grabwave 2.66
+Grabwave 2.67
+
+Fixed
+- Saving as MP3 no longer fails with "unable to obtain file audio codec": Grabwave converts the file itself, and says clearly when a video has no sound.
+
+(2.66 notes below)
 
 Improved
 - When an album, gallery or manga page cannot be read, Grabwave now says why (in Details) instead of the confusing "Unsupported URL".
