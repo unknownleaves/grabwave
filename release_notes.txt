@@ -1,4 +1,9 @@
-Grabwave 2.69
+Grabwave 2.70
+
+New
+- Whole profile, channel, tag and category pages on pornpics.com download as one folder named after the profile, with each gallery in its own folder named after its title.
+
+(2.69 notes below)
 
 New
 - When a video cannot play inside the Browse tab (its web engine lacks the common H.264 video format), a bar now appears on the page with a "Watch in Grabwave" button that opens it in Grabwave's own player.

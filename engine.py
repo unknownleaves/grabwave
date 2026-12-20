@@ -1867,6 +1867,8 @@ def _collection_kind_base(url: str) -> str:
             return "gallery"  # one gallery of pictures
         if parts[0].lower() in ("pornstars", "channels", "tags", "search", "models", "categories") and len(parts) >= 2:
             return "gdl-profile"  # every gallery of a performer / channel / tag
+        if len(parts) == 1 and parts[0].lower() not in ("galleries", "popular", "recent", "rating", "likes", "views", "comments"):
+            return "gdl-profile"  # a category page (/big-tits/)
     if re.search(r"(^|\.)e-hentai\.org$", host) and len(parts) >= 3 and parts[0].lower() == "g" and parts[1].isdigit():
         return "gallery"  # one gallery of pictures
     if re.search(r"(^|\.)bunkrr?\.[a-z]{2,}$", host) and len(parts) >= 2 and parts[0].lower() == "a":
@@ -2235,6 +2237,50 @@ def _gallery_entries(url: str, cfg: Config) -> tuple[str, list]:
     return t, ents
 
 
+def _profile_entries(url: str, cfg: Config) -> tuple[str, list]:
+    """A performer / channel / tag page of a picture site: every gallery on it, each picture tagged with the
+    gallery's own folder name ("subdir"), under one folder named after the profile."""
+    host = (urlparse(url).hostname or "").lower()
+    if not host.endswith("pornpics.com"):
+        return _gallery_entries(url, cfg)
+    from gallery_dl import config as gconf, extractor as gext
+    gconf.clear()
+    _cf = effective_cookie_file(cfg)
+    if _cf:
+        gconf.set(("extractor",), "cookies", _cf)
+    ex = gext.find(url)
+    if ex is None:
+        return "", []
+    galleries = []
+    for msg in ex:  # the listing hands back one "queue" message per gallery
+        if msg and msg[0] == 6 and len(msg) >= 2 and str(msg[1]).startswith("http"):
+            if msg[1] not in galleries:
+                galleries.append(msg[1])
+        if len(galleries) >= 400:
+            break
+    segs = [x for x in urlparse(url).path.split("/") if x]
+    name = ""
+    if segs and segs[0].lower() in ("pornstars", "channels", "tags", "models", "categories") and len(segs) > 1:
+        name = segs[1]
+    elif segs:
+        name = segs[-1]
+    name = re.sub(r"[-_+]+", " ", name).strip().title()
+    ents: list = []
+    for g in galleries:
+        try:
+            t, es = _gallery_entries(g, cfg)
+        except Exception as e:  # noqa: BLE001
+            LOG.info("gallery %s failed: %s", g, str(e)[:150])
+            continue
+        sub = _safe_name(t) or _safe_name(g.rstrip("/").rsplit("/", 1)[-1])
+        for e in es:
+            e["subdir"] = sub
+        ents.extend(es)
+        if len(ents) >= MAX_COLLECTION:
+            break
+    return name, ents
+
+
 def _save_direct(item: Item, cfg: Config, url: str, referer: str) -> None:
     """Save a plain file (a picture, or a video file on a file host) straight from its address."""
     outdir = Path(item.outdir or cfg.download_dir)
@@ -2570,7 +2616,7 @@ def expand_collection(url: str, cfg: Config) -> tuple[str, list]:
               "bunkr-album": [_bunkr_entries],
               "gallery": [_gallery_entries],
               "manga": [_manga_entries],
-              "gdl-profile": [_gallery_entries],
+              "gdl-profile": [_profile_entries],
               "redgifs-user": [_redgifs_api, _ytdlp_flat, _gdl_entries]}.get(
         kind, [_ytdlp_flat, _listing_scrape, _gdl_entries])
     _EXPAND_WHY.pop(url, None)
@@ -2696,13 +2742,19 @@ class Manager:
             outdir = str(Path(self.cfg.download_dir) / group)
         total = len(ents)
         kept = []
+        def _dir_of(e) -> str:  # a picture of a profile goes in its gallery's own sub-folder
+            sub = _safe_name(e.get("subdir", ""))
+            if not sub:
+                return outdir
+            return str(Path(outdir or self.cfg.download_dir) / sub)
+
         for e in ents:  # skip what is already in the list or already saved
             if self._existing(e["url"], skip=it) is not None:
                 continue
             fn = e.get("filename", "")
-            if fn and outdir:
+            if fn and _dir_of(e):
                 import glob
-                if glob.glob(os.path.join(glob.escape(outdir), glob.escape(fn) + ".*")):
+                if glob.glob(os.path.join(glob.escape(_dir_of(e)), glob.escape(fn) + ".*")):
                     continue
             kept.append(e)
         skipped = total - len(kept)
@@ -2729,8 +2781,8 @@ class Manager:
         base = list(self.items).index(it)
         extra = []
         for n, e in enumerate(kept):
-            tgt = it if n == 0 else Item(e["url"], "download", outdir)
-            tgt.url, tgt.outdir = e["url"], outdir
+            tgt = it if n == 0 else Item(e["url"], "download", _dir_of(e))
+            tgt.url, tgt.outdir = e["url"], _dir_of(e)
             tgt.referer = e.get("referer", "") if e["url"] != e.get("referer") else ""
             tgt.filename = e.get("filename", "")
             tgt.title = tgt.filename or e["url"]
