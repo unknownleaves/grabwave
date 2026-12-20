@@ -854,19 +854,19 @@ class AddSiteDialog(QtWidgets.QDialog):
         row.addStretch(1)
         cancel = QtWidgets.QPushButton("Cancel")
         cancel.clicked.connect(self.reject)
-        self.done = QtWidgets.QPushButton("Done")
-        self.done.setObjectName("primary")
-        self.done.setDefault(True)
-        self.done.setEnabled(False)
-        self.done.clicked.connect(self.accept)
+        self.ok_btn = QtWidgets.QPushButton("Done")
+        self.ok_btn.setObjectName("primary")
+        self.ok_btn.setDefault(True)
+        self.ok_btn.setEnabled(False)
+        self.ok_btn.clicked.connect(self.accept)
         row.addWidget(cancel)
-        row.addWidget(self.done)
+        row.addWidget(self.ok_btn)
         lay.addLayout(row)
         self.name.textChanged.connect(self._check)
         self.url.textChanged.connect(self._check)
 
     def _check(self):
-        self.done.setEnabled(bool(self.url.text().strip()))
+        self.ok_btn.setEnabled(bool(self.url.text().strip()))
 
     def values(self):
         u = self.url.text().strip()

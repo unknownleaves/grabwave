@@ -1,4 +1,9 @@
-Grabwave 2.67
+Grabwave 2.68
+
+Fixed
+- The Done button in Add shortcut (and Edit shortcut) now works: adding a site to the home screen was silently doing nothing.
+
+(2.67 notes below)
 
 Fixed
 - Saving as MP3 no longer fails with "unable to obtain file audio codec": Grabwave converts the file itself, and says clearly when a video has no sound.

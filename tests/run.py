@@ -205,5 +205,19 @@ tok = L.make_key(secret)
 check("license key verifies", L.parse_key(tok, pub) is not None)
 check("tampered key is rejected", L.parse_key(tok[:-3] + ("AAA" if not tok.endswith("AAA") else "BBB"), pub) is None)
 
+# --- dialogs: Done must really close the Add shortcut dialog (a button once shadowed QDialog.done) ---
+try:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6 import QtWidgets as _QW, QtCore as _QC
+    import ui_extra as _UI
+    _qa = _QW.QApplication.instance() or _QW.QApplication([])
+    _d = _UI.AddSiteDialog()
+    _d.name.setText("Google"); _d.url.setText("http://google.com")
+    _QC.QTimer.singleShot(200, _d.ok_btn.click)
+    _QC.QTimer.singleShot(3000, _d.reject)
+    check("Add shortcut: Done accepts the dialog", _d.exec() == _QW.QDialog.Accepted and _d.values()[1] == "http://google.com")
+except ImportError:
+    pass
+
 print(f"\n{len(FAILS)} failed" if FAILS else "\nall checks passed")
 sys.exit(1 if FAILS else 0)
