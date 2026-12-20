@@ -1,4 +1,9 @@
-Grabwave 2.68
+Grabwave 2.69
+
+New
+- When a video cannot play inside the Browse tab (its web engine lacks the common H.264 video format), a bar now appears on the page with a "Watch in Grabwave" button that opens it in Grabwave's own player.
+
+(2.68 notes below)
 
 Fixed
 - The Done button in Add shortcut (and Edit shortcut) now works: adding a site to the home screen was silently doing nothing.

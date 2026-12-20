@@ -26,7 +26,7 @@ import ui_extra as UI
 import licensing as LIC
 import updater as U
 
-VERSION = "2.68"
+VERSION = "2.69"
 
 try:  # the built-in browser needs Qt WebEngine (shipped with the PySide6 wheels)
     from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineScript, QWebEngineSettings
@@ -65,6 +65,27 @@ DETECTOR_JS = r"""
       po.observe({ type: "resource", buffered: true });
     } catch (err) {}
   }
+  // This browser pane's engine cannot decode H.264/AAC (most sites' video). When a video fails, offer Grabwave's own player.
+  var noPlayBar = null;
+  document.addEventListener("error", function (ev) {
+    var t = ev.target;
+    if (!t || t.tagName !== "VIDEO" || noPlayBar || window !== window.top) return;
+    noPlayBar = document.createElement("div");
+    noPlayBar.style.cssText = "position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483647;" +
+      "display:flex;gap:10px;align-items:center;padding:9px 12px 9px 16px;border-radius:999px;" +
+      "background:#1c1b33;color:#fff;font:600 14px sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)";
+    noPlayBar.appendChild(document.createTextNode("This view can't play this video format"));
+    var go = document.createElement("button");
+    go.textContent = "\u25B6 Watch in Grabwave";
+    go.style.cssText = "border:none;border-radius:999px;padding:7px 14px;background:#6c63ff;color:#fff;font:700 14px sans-serif;cursor:pointer";
+    go.onclick = function (e2) { e2.stopPropagation(); e2.preventDefault(); console.log("GRABWAVE-WATCH:" + location.href); };
+    var x = document.createElement("button");
+    x.textContent = "\u00D7";
+    x.style.cssText = "border:none;background:transparent;color:#fff;font:700 18px sans-serif;cursor:pointer";
+    x.onclick = function (e3) { e3.stopPropagation(); noPlayBar.remove(); };
+    noPlayBar.appendChild(go); noPlayBar.appendChild(x);
+    document.documentElement.appendChild(noPlayBar);
+  }, true);
   var btn = null;
   function currentMedia() {
     var els = document.querySelectorAll("video, audio");
@@ -245,6 +266,7 @@ if HAVE_WEB:
         """Web page that listens for the detector script's console messages."""
         mediaFound = QtCore.Signal(dict)
         sniffed = QtCore.Signal(str)
+        watchAsked = QtCore.Signal(str)
 
         _popups: list = []
 
@@ -267,6 +289,9 @@ if HAVE_WEB:
             return page
 
         def javaScriptConsoleMessage(self, level, message, line, source):
+            if message.startswith("GRABWAVE-WATCH:"):
+                self.watchAsked.emit(message[len("GRABWAVE-WATCH:"):])
+                return
             if message.startswith("GRABWAVE-SNIFF:"):
                 self.sniffed.emit(message[len("GRABWAVE-SNIFF:"):])
                 return
@@ -457,6 +482,7 @@ class BrowserPane(QtWidgets.QWidget):
             self.web.linkRequested.connect(self.addRequested.emit)
             page = MediaPage(self.profile, self.web)
             page.mediaFound.connect(self._on_media)
+            page.watchAsked.connect(lambda u: self.watchRequested.emit(u, ""))
             page.sniffed.connect(lambda u: self._on_sniff(u, self.current_url()))
             self.sniffed: list[str] = []
             self.web.loadStarted.connect(self.sniffed.clear)
