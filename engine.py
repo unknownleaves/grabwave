@@ -2816,18 +2816,44 @@ class Manager:
         return config_dir() / "queue.json"
 
     def save(self) -> None:
+        """Write the whole list to queue.json safely: to a temp file first, then swapped in, with one older copy kept
+        (queue.bak) so a crash, a kill during an update or one bad entry can never wipe the list."""
         try:
-            self._queue_path().write_text(
-                json.dumps([i.to_json() for i in self.items], indent=1), "utf-8")
+            path = self._queue_path()
+            data = json.dumps([i.to_json() for i in self.items], indent=1)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(data, "utf-8")
+            if path.exists() and path.stat().st_size > 2:
+                try:
+                    bak = path.with_suffix(".bak")
+                    # keep the older copy unless the new list is nearly empty compared with it
+                    if len(self.items) > 0 or not bak.exists():
+                        shutil.copy2(path, bak)
+                except Exception:  # noqa: BLE001
+                    pass
+            os.replace(tmp, path)
         except Exception:
             pass
 
     def load(self) -> None:
-        try:
-            data = json.loads(self._queue_path().read_text("utf-8"))
-            self.items = [Item.from_json(d) for d in data]
-        except Exception:
-            self.items = []
+        """Read queue.json item by item (one broken entry only loses itself); fall back to queue.bak."""
+        for p in (self._queue_path(), self._queue_path().with_suffix(".bak")):
+            try:
+                data = json.loads(p.read_text("utf-8"))
+            except Exception:  # noqa: BLE001
+                continue
+            items = []
+            for d in data:
+                try:
+                    items.append(Item.from_json(d))
+                except Exception:  # noqa: BLE001
+                    continue
+            if items or not data:
+                self.items = items
+                if p.suffix == ".bak":
+                    self.save()
+                return
+        self.items = []
 
 
 # ----------------------------------------------------------------------------

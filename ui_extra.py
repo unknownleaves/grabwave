@@ -2195,6 +2195,10 @@ class UpdateDialog(QtWidgets.QDialog):
         self.bar.setRange(0, 0)
         self.status.setText("Installing. Grabwave will close and open again in a moment…")
         self.later.setEnabled(False)
+        try:  # the saved list of links is written first, so nothing can be lost while the installer closes Grabwave
+            self.parent().mgr.save()
+        except Exception:  # noqa: BLE001
+            pass
         try:
             must_quit = self._U.install(self._path, self.current, self.entry.get("version", ""))
         except Exception as e:  # noqa: BLE001

@@ -1,4 +1,9 @@
-Grabwave 2.64
+Grabwave 2.65
+
+Improved
+- Your list of links is now protected: saved safely with a backup copy, read entry by entry, and written once more just before an update installs. A damaged entry can no longer empty the list.
+
+(2.64 notes below)
 
 Fixed
 - If Grabwave's list of trusted certificates is missing or unreadable (secure connections failed with "curl: (77)"), Grabwave now rebuilds it from the system store by itself.
