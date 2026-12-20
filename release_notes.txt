@@ -1,4 +1,9 @@
-Grabwave 2.70
+Grabwave 2.71
+
+Improved
+- Watch first, then save: "Watch in Grabwave" now opens the exact video you were looking at (not the whole feed page), and the player has a "Save this video" button that adds it to your downloads.
+
+(2.70 notes below)
 
 New
 - Whole profile, channel, tag and category pages on pornpics.com download as one folder named after the profile, with each gallery in its own folder named after its title.

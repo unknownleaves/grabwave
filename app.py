@@ -26,7 +26,7 @@ import ui_extra as UI
 import licensing as LIC
 import updater as U
 
-VERSION = "2.70"
+VERSION = "2.71"
 
 try:  # the built-in browser needs Qt WebEngine (shipped with the PySide6 wheels)
     from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineScript, QWebEngineSettings
@@ -78,7 +78,18 @@ DETECTOR_JS = r"""
     var go = document.createElement("button");
     go.textContent = "\u25B6 Watch in Grabwave";
     go.style.cssText = "border:none;border-radius:999px;padding:7px 14px;background:#6c63ff;color:#fff;font:700 14px sans-serif;cursor:pointer";
-    go.onclick = function (e2) { e2.stopPropagation(); e2.preventDefault(); console.log("GRABWAVE-WATCH:" + location.href); };
+    go.onclick = function (e2) {
+      e2.stopPropagation(); e2.preventDefault();
+      // on a feed (Instagram, TikTok, X ...) the address of THIS video is its post link, not the page we are on
+      var addr = location.href, el = t, rx = /\/(p|reel|reels|tv|video|videos|watch|status|view|clip|clips)\/[^\/?#]+/i;
+      for (var up = 0; up < 8 && el; up++, el = el.parentElement) {
+        var links = el.querySelectorAll ? el.querySelectorAll("a[href]") : [];
+        var hit = null;
+        for (var q = 0; q < links.length && !hit; q++) { if (rx.test(links[q].getAttribute("href") || "")) hit = links[q].href; }
+        if (hit) { addr = hit; break; }
+      }
+      console.log("GRABWAVE-WATCH:" + addr);
+    };
     var x = document.createElement("button");
     x.textContent = "\u00D7";
     x.style.cssText = "border:none;background:transparent;color:#fff;font:700 18px sans-serif;cursor:pointer";
@@ -933,7 +944,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     toolFinished = QtCore.Signal(object, str, str)  # source item, new file, error text
     updateChecked = QtCore.Signal(object, str, bool)  # update entry or None, error text, asked by the user
-    watchReady = QtCore.Signal(object, str, str)  # relay, stream address, title
+    watchReady = QtCore.Signal(object, str, str, str)  # relay, stream address, title, page address
     watchFailed = QtCore.Signal(str)
 
     def __init__(self, mgr: E.Manager):
@@ -1791,15 +1802,17 @@ class MainWindow(QtWidgets.QMainWindow):
             try:
                 info = E.resolve_stream(url, self.cfg, alt, url)
                 relay = E.StreamRelay(info["inputs"], info["headers"], self.cfg)
-                self.watchReady.emit(relay, relay.start(), info.get("title") or "")
+                self.watchReady.emit(relay, relay.start(), info.get("title") or "", url)
             except Exception as ex:  # noqa: BLE001
                 self.watchFailed.emit(str(ex))
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _on_watch_ready(self, relay, stream_url: str, title: str):
+    def _on_watch_ready(self, relay, stream_url: str, title: str, page_url: str = ""):
         try:
             dlg = UI.PlayerDialog(stream_url, title or "Grabwave player", None, relay)
+            dlg.set_page_url(page_url)
+            dlg.saveRequested.connect(lambda u: self._add_url(u))
         except Exception as ex:  # noqa: BLE001
             relay.stop()
             self._on_watch_failed(f"The built-in player isn't available ({ex}).")

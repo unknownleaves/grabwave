@@ -2222,9 +2222,11 @@ class UpdateDialog(QtWidgets.QDialog):
 # ---- built-in video player (plays H.264 files the web view can't) ----------------------------------
 class PlayerDialog(QtWidgets.QDialog):
     """Plays a finished download inside Grabwave with Qt's own media player."""
+    saveRequested = QtCore.Signal(str)  # "Save this video": the page address to add to the downloads
 
     def __init__(self, path: str, title: str = "", parent=None, relay=None):
         super().__init__(parent)
+        self.page_url = ""
         from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
         from PySide6.QtMultimediaWidgets import QVideoWidget
         self.path = path
@@ -2292,6 +2294,11 @@ class PlayerDialog(QtWidgets.QDialog):
         ext.clicked.connect(self._external)
         ext.setVisible(relay is None)
         h.addWidget(ext)
+        self.save_btn = QtWidgets.QPushButton("⬇  Save this video")
+        self.save_btn.setObjectName("primary")
+        self.save_btn.setVisible(False)  # shown when a page address is known (watching before downloading)
+        self.save_btn.clicked.connect(self._save_clicked)
+        h.addWidget(self.save_btn)
         lay.addWidget(bar)
 
         self.player = QMediaPlayer(self)
@@ -2387,6 +2394,16 @@ class PlayerDialog(QtWidgets.QDialog):
         else:
             self.showFullScreen()
             self.full_btn.setText("Exit full screen")
+
+    def set_page_url(self, url: str) -> None:
+        self.page_url = url or ""
+        self.save_btn.setVisible(bool(self.page_url))
+
+    def _save_clicked(self) -> None:
+        if self.page_url:
+            self.saveRequested.emit(self.page_url)
+            self.save_btn.setText("Added to downloads ✓")
+            self.save_btn.setEnabled(False)
 
     def _external(self):
         self.player.pause()
