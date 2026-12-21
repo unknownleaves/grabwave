@@ -1,4 +1,9 @@
-Grabwave 2.71
+Grabwave 2.72
+
+Fixed
+- Picture galleries (pornpics and similar) saved only the first picture; now every picture in the gallery is downloaded.
+
+(2.71 notes below)
 
 Improved
 - Watch first, then save: "Watch in Grabwave" now opens the exact video you were looking at (not the whole feed page), and the player has a "Save this video" button that adds it to your downloads.

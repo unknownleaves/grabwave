@@ -205,6 +205,25 @@ tok = L.make_key(secret)
 check("license key verifies", L.parse_key(tok, pub) is not None)
 check("tampered key is rejected", L.parse_key(tok[:-3] + ("AAA" if not tok.endswith("AAA") else "BBB"), pub) is None)
 
+# --- gallery reader: pictures that share the gallery's id must all be kept (pornpics saved only one) ---
+try:
+    from gallery_dl import extractor as _gx
+    class _FakeGallery:
+        def __iter__(s):
+            yield (2, {"title": "Some Gallery", "slug": "some-gallery", "gallery_id": 5})
+            for i in range(6):
+                yield (3, f"https://cdn.example.com/p/{i}.jpg", {"slug": "some-gallery", "gallery_id": 5, "extension": "jpg", "num": i + 1})
+            yield (3, "https://cdn.example.com/p/0.jpg?x=1", {"slug": "some-gallery", "gallery_id": 5, "extension": "jpg", "num": 1})  # real repeat
+    _orig_find = _gx.find
+    _gx.find = lambda u: _FakeGallery()
+    try:
+        _t, _e = E._bunkr_entries("https://www.pornpics.com/galleries/x-1/", E.Config(), paged=False)
+    finally:
+        _gx.find = _orig_find
+    check("gallery keeps every picture (6 of 6, repeats dropped)", len(_e) == 6 and _t == "Some Gallery")
+except ImportError:
+    pass
+
 # --- dialogs: Done must really close the Add shortcut dialog (a button once shadowed QDialog.done) ---
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

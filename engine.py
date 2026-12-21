@@ -2147,7 +2147,9 @@ def _bunkr_entries(url: str, cfg: Config, paged: bool = True) -> tuple[str, list
                 ext = str(kw.get("extension") or u.split("?")[0].rsplit(".", 1)[-1]).lower()
                 if ext not in _MEDIA_EXT:
                     continue
-                key = str(kw.get("slug") or kw.get("id") or kw.get("num") or kw.get("name") or u.split("?")[0])
+                # same file seen again (page two of a folder, a repeated link) = same id AND same address; the id alone
+                # is not enough: on picture galleries every picture carries the gallery's id
+                key = str(kw.get("slug") or kw.get("id") or kw.get("num") or kw.get("name") or "") + "|" + u.split("?")[0]
                 if key in seen:
                     continue
                 seen.add(key)
