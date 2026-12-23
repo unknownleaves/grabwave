@@ -15,7 +15,7 @@ import time
 import uuid
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 MAX_CONCURRENT = 20  # hard cap (MeGet-style apps typically stop at 15)
 
@@ -2283,13 +2283,60 @@ def _profile_entries(url: str, cfg: Config) -> tuple[str, list]:
     return name, ents
 
 
+def _link_expiry(url: str) -> int:
+    """The time (unix seconds) a time-limited media link stops working, from its ex= / expires= / exp= / e= part; 0 if none."""
+    try:
+        q = parse_qs(urlparse(url).query)
+    except Exception:  # noqa: BLE001
+        return 0
+    for k in ("ex", "expires", "expire", "exp", "e", "Expires"):
+        v = (q.get(k) or [""])[0]
+        if v.isdigit() and 1_500_000_000 < int(v) < 4_000_000_000:
+            return int(v)
+    return 0
+
+
+def _fresh_media_url(page: str, old_url: str, cfg: Config) -> str:
+    """The same video's current direct link, read again from the page it was found on ('' when that fails)."""
+    if not page or not page.lower().startswith("http") or page.split("#")[0] == old_url.split("#")[0]:
+        return ""
+    want = urlparse(old_url).path.rsplit("/", 1)[-1].lower()
+    cands: list = []
+    try:
+        h = _page_html(page, page)
+        cands = [e["url"] for e in _page_videos(h, page)]
+    except Exception:  # noqa: BLE001
+        pass
+    if not cands:
+        try:
+            import yt_dlp
+            o = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True}
+            _cf = effective_cookie_file(cfg)
+            if _cf:
+                o["cookiefile"] = _cf
+            with yt_dlp.YoutubeDL(o) as y:
+                inf = y.extract_info(page, download=False) or {}
+            cands = [f.get("url") for f in sorted(inf.get("formats") or [], key=lambda f: f.get("height") or 0, reverse=True)
+                     if f.get("url") and f.get("protocol", "").startswith("http")]
+            if inf.get("url"):
+                cands.insert(0, inf["url"])
+        except Exception:  # noqa: BLE001
+            pass
+    for c in cands:
+        if want and urlparse(c).path.rsplit("/", 1)[-1].lower() == want:
+            return c
+    cands = [c for c in cands if c and c != old_url]
+    return cands[0] if cands else ""
+
+
 def _save_direct(item: Item, cfg: Config, url: str, referer: str) -> None:
     """Save a plain file (a picture, or a video file on a file host) straight from its address."""
     outdir = Path(item.outdir or cfg.download_dir)
     outdir.mkdir(parents=True, exist_ok=True)
     ext = url.split("?")[0].rsplit(".", 1)[-1].lower()
     ext = ext if re.fullmatch(r"[a-z0-9]{2,5}", ext) else "bin"
-    base = re.sub(r"[^\w\-. ()]+", "_", (item.filename or item.title or url.split("?")[0].rsplit("/", 1)[-1]))[:120].strip() or "file"
+    _t = item.title if item.title and not item.title.lower().startswith("http") else ""
+    base = re.sub(r"[^\w\-. ()]+", "_", (item.filename or _t or url.split("?")[0].rsplit("/", 1)[-1]))[:120].strip() or "file"
     if base.lower().endswith("." + ext):
         base = base[:-(len(ext) + 1)]
     out = outdir / f"{base}.{ext}"
@@ -2303,8 +2350,17 @@ def _save_direct(item: Item, cfg: Config, url: str, referer: str) -> None:
     tmp.unlink(missing_ok=True)
     last, stalls, tries, t0, finished = None, 0, 0, time.time(), False
     got0 = 0
+    refreshed = 0
     while tries < 14:
         tries += 1
+        exp = _link_expiry(url)
+        if exp and exp < time.time() + 30 and refreshed < 3:  # the time-limited link ran out: ask the page for a new one
+            refreshed += 1
+            fresh = _fresh_media_url(referer, url, cfg)
+            if fresh:
+                LOG.info("expired media link replaced from %s", referer[:100])
+                url = fresh
+                tmp.unlink(missing_ok=True)
         have = tmp.stat().st_size if tmp.exists() else 0
         hdr = {"User-Agent": browser_ua() or "Mozilla/5.0", "Referer": referer or url, "Accept": "*/*"}
         if have:
@@ -2329,6 +2385,11 @@ def _save_direct(item: Item, cfg: Config, url: str, referer: str) -> None:
                     chunks = iter(lambda: resp.read(262144), b"")
                 except urllib.error.HTTPError as he:
                     code, clen, chunks = he.code, 0, iter(())
+            if code in (403, 410) and refreshed < 3 and _fresh_media_url(referer, url, cfg) not in ("", url):
+                refreshed += 1
+                url = _fresh_media_url(referer, url, cfg)
+                tmp.unlink(missing_ok=True)
+                continue
             if code in (403, 410) and referer and re.search(r"/a/", referer) and tries <= 2:
                 try:  # the address carries a time-limited token: ask the album for a fresh one
                     _t, _e = _bunkr_entries(referer, cfg)
@@ -2375,6 +2436,11 @@ def _save_direct(item: Item, cfg: Config, url: str, referer: str) -> None:
             time.sleep(min(2 + stalls * 3, 15))
     if not finished:
         tmp.unlink(missing_ok=True)
+        exp = _link_expiry(url)
+        if exp and exp < time.time():
+            when = time.strftime("%H:%M on %d %b", time.localtime(exp))
+            raise RuntimeError(f"This video link expired at {when} (links from the browser only last a short while) and a new "
+                               "one could not be found. Open the video page again in the Browse tab and press download.")
         raise RuntimeError(f"Could not save the file: {str(last or 'too many dropped connections')[:200]}")
     if not tmp.exists() or tmp.stat().st_size < 200:
         tmp.unlink(missing_ok=True)

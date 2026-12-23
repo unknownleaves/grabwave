@@ -1,4 +1,9 @@
-Grabwave 2.72
+Grabwave 2.73
+
+Fixed
+- Time-limited video links from the browser (they expire after a while) are now renewed from their page automatically when a download is retried late; if that is impossible, Grabwave says the link expired and what to do.
+
+(2.72 notes below)
 
 Fixed
 - Picture galleries (pornpics and similar) saved only the first picture; now every picture in the gallery is downloaded.
