@@ -1,5 +1,7 @@
 # Grabwave
 
+> **Grabwave is not open source. All rights reserved.** You need the owner's written permission before you use, share or sell it. To ask, [open an issue](https://github.com/unknownleaves/grabwave/issues). See [LICENSE](LICENSE).
+
 Download videos and record live streams (up to 20 at a time) in a MeGet-style window with a built-in browser.
 
 ## For users
@@ -36,3 +38,7 @@ from the page link fails.
 ## Files
 `app.py` window - `engine.py` queue, downloads, recording, updates - `ui_extra.py` windows and dialogs - `vr.py` VR player view - `licensing.py` trial and license keys -
 `Grabwave.spec` PyInstaller recipe - `installer/Grabwave.iss` Windows installer, `packaging/` macOS and Linux packaging - `assets/` icon (`make_icon.py` redraws it).
+
+## Licence
+
+Copyright © 2026 unknownleaves. All rights reserved. Grabwave is proprietary software. Using, copying, changing, sharing or selling it needs the owner's written permission, and unauthorised use may lead to legal action: see [LICENSE](LICENSE). Third-party components keep their own licences. See [THIRD_PARTY.md](THIRD_PARTY.md).

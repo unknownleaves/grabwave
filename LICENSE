@@ -1,24 +1,64 @@
-Grabwave - Proprietary Software License
+GRABWAVE LICENCE
+Copyright (c) 2026 unknownleaves. All rights reserved.
 
-Copyright (c) 2026 Grabwave. All rights reserved.
+Grabwave, including its source code, compiled apps, design, artwork, icon and
+documentation ("the Software"), belongs to unknownleaves ("the Owner").
+The Software is proprietary. It is not open source.
 
-This repository is made visible for transparency and to distribute official
-releases only. No license or right is granted to you except as stated below.
+1. PERMISSION IS REQUIRED
+   You may not use the Software unless the Owner has given you permission in
+   writing first. Being able to see, download or install the Software is not
+   permission to use it.
 
-You MAY:
-  - Download and install official releases of Grabwave for your own use,
-    subject to any purchase, trial or license terms shown with the release.
+2. WHAT NEEDS PERMISSION
+   Without the Owner's written permission you may not:
+   a. install, run or otherwise use the Software;
+   b. copy, publish, share, host or distribute it, in whole or in part;
+   c. change it, translate it or make anything based on it;
+   d. sell, rent, lend or sublicense it, or offer it as a service;
+   e. remove or change this licence or any copyright notice.
 
-You MAY NOT, without prior written permission from the copyright holder:
-  - Copy, modify, merge, publish, distribute, sublicense or sell the source
-    code or any part of it;
-  - Create derivative works or competing products from the source code;
-  - Remove or bypass any trial, licensing or update mechanism;
-  - Redistribute official or modified builds.
+3. ONLY THE OWNER SELLS AND DISTRIBUTES
+   The Owner alone sells and distributes the Software. Nobody else may do
+   either, for money or for free, unless the Owner has agreed in writing.
 
-Third-party components (for example Qt/PySide6, yt-dlp, streamlink and ffmpeg)
-remain under their own licenses. See THIRD_PARTY.md.
+4. HOW PERMISSION WORKS
+   Permission covers only the person and the purpose the Owner names. It can't
+   be passed on to anyone else. If the Owner offers you the Software on
+   separate terms, such as a purchase, a trial or a website open to the
+   public, those terms are your permission, and only as far as they go.
+   Unless the Owner says otherwise in writing, the Owner may withdraw
+   permission at any time, and you must then stop using the Software and
+   delete your copies.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. TO THE MAXIMUM
-EXTENT PERMITTED BY LAW, THE AUTHOR IS NOT LIABLE FOR ANY CLAIM OR DAMAGES
-ARISING FROM ITS USE.
+5. ASKING FOR PERMISSION
+   Open an issue at
+   https://github.com/unknownleaves/grabwave/issues
+   saying who you are and what you want to use Grabwave for.
+   No reply means no permission.
+
+6. UNAUTHORISED USE
+   Using, copying, distributing or selling the Software without permission
+   infringes the Owner's rights. When the Owner learns of it, the Owner may
+   take legal action and seek every remedy the law allows, including court
+   orders, damages, the profits made, legal costs and removal of the copies
+   from any site or store.
+
+7. YOUR OWN WORK
+   Files and other work you make with the Software while you have permission
+   are yours. The Owner claims no rights over them.
+
+8. GITHUB
+   GitHub's Terms of Service let GitHub users view a public repository and
+   fork it within GitHub. This licence grants nothing beyond that.
+
+9. OTHER PEOPLE'S WORK
+   Any third-party software, fonts, models, data, names or other material in
+   or used by the Software belongs to its own owners and stays under its own
+   licence. The Owner does not claim it, and nothing here limits your rights
+   under those licences.
+
+10. NO WARRANTY
+   The Software is provided "as is", without warranty of any kind, express or
+   implied. As far as the law allows, the Owner is not liable for any claim,
+   loss or damage arising from the Software or its use.
