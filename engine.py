@@ -1734,20 +1734,24 @@ def _engine_damaged(ex: Exception) -> bool:
 
 
 def _check_save_folder(item: Item, cfg: Config) -> None:
-    """Fail early and plainly when the save folder cannot be reached (an unplugged USB drive, a network drive that is
-    off or asleep, a disconnected mapped drive letter) instead of a raw "[WinError 3]" from deep inside a download."""
-    outdir = Path(item.outdir or cfg.download_dir)
+    """If the save folder can't be reached (a mapped/network drive that Grabwave's process can't see, an unplugged
+    drive), keep going: save to a local folder instead and say so, rather than failing with "[WinError 3]"."""
+    outdir = Path(item.outdir or (cfg.live_dir if item.kind == "live" else cfg.download_dir))
     try:
         outdir.mkdir(parents=True, exist_ok=True)
         return
     except OSError as e:
         why = str(e)[:150]
-    drive = (outdir.drive or str(outdir.anchor) or str(outdir))[:3]
-    raise RuntimeError(
-        f"Grabwave can't reach the save folder: {outdir}\n"
-        f"Drive {drive} isn't connected (unplugged, switched off, or a network drive that is asleep).\n\n"
-        "Connect it and press Resume, or change the folder with the Change button next to Save to (bottom of the window).\n"
-        f"({why})")
+    fb = Path.home() / "Downloads" / "Grabwave" / ("Live" if item.kind == "live" else "")
+    try:
+        fb.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        drive = (outdir.drive or str(outdir.anchor) or str(outdir))[:3]
+        raise RuntimeError(f"Grabwave can't reach the save folder: {outdir}\nDrive {drive} isn't reachable from this "
+                           f"program and there is no local folder to fall back to.\n({why})")
+    LOG.warning("save folder %s unreachable (%s); using %s", outdir, why, fb)
+    item.outdir = str(fb)
+    item.info = "Saved locally: network folder not reachable"
 
 
 def _worker(item: Item, cfg: Config) -> None:

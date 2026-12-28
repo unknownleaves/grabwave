@@ -1,4 +1,9 @@
-Grabwave 2.75
+Grabwave 2.76
+
+Fixed
+- If a network or removable drive can't be reached when a download or recording starts, Grabwave saves to Downloads/Grabwave on this PC instead of failing, and says so on the item.
+
+(2.75 notes below)
 
 Fixed
 - If the save folder is on a drive that is not connected (unplugged USB, sleeping network drive), Grabwave now says so in plain words instead of a Windows error code.
