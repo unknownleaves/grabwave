@@ -1733,8 +1733,26 @@ def _engine_damaged(ex: Exception) -> bool:
                           r"cannot import name .* from .?yt_dlp", t, re.I))
 
 
+def _check_save_folder(item: Item, cfg: Config) -> None:
+    """Fail early and plainly when the save folder cannot be reached (an unplugged USB drive, a network drive that is
+    off or asleep, a disconnected mapped drive letter) instead of a raw "[WinError 3]" from deep inside a download."""
+    outdir = Path(item.outdir or cfg.download_dir)
+    try:
+        outdir.mkdir(parents=True, exist_ok=True)
+        return
+    except OSError as e:
+        why = str(e)[:150]
+    drive = (outdir.drive or str(outdir.anchor) or str(outdir))[:3]
+    raise RuntimeError(
+        f"Grabwave can't reach the save folder: {outdir}\n"
+        f"Drive {drive} isn't connected (unplugged, switched off, or a network drive that is asleep).\n\n"
+        "Connect it and press Resume, or change the folder with the Change button next to Save to (bottom of the window).\n"
+        f"({why})")
+
+
 def _worker(item: Item, cfg: Config) -> None:
     try:
+        _check_save_folder(item, cfg)
         try:
             import yt_dlp.networking._requests  # noqa: F401  (loads, and patches, urllib3 once)
         except Exception:

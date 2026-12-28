@@ -1,4 +1,9 @@
-Grabwave 2.74
+Grabwave 2.75
+
+Fixed
+- If the save folder is on a drive that is not connected (unplugged USB, sleeping network drive), Grabwave now says so in plain words instead of a Windows error code.
+
+(2.74 notes below)
 
 New
 - One more site: whole model, channel, tag and category pages download in one go.
