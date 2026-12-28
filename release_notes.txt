@@ -1,4 +1,9 @@
-Grabwave 2.73
+Grabwave 2.74
+
+New
+- One more site: whole model, channel, tag and category pages download in one go.
+
+(2.73 notes below)
 
 Fixed
 - Time-limited video links from the browser (they expire after a while) are now renewed from their page automatically when a download is retried late; if that is impossible, Grabwave says the link expired and what to do.
