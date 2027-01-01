@@ -2978,8 +2978,19 @@ class Manager:
         elif it.status == "Queued":
             it.status = "Paused" if reason == "pause" else "Stopped"
 
+    def _recheck(self, it: Item) -> bool:
+        """An album / profile link that failed is read again as a folder (not pushed to the single-video route,
+        which only answers "Unsupported URL")."""
+        if it.kind == "download" and it.status == "Failed" and collection_kind(it.url):
+            it.status, it.error, it.title = "Checking", "", "Looking for videos…"
+            threading.Thread(target=self._expand_worker, args=(it,), daemon=True).start()
+            return True
+        return False
+
     def resume(self, it: Item) -> None:
         if not it.running and it.status in ("Paused", "Stopped", "Failed"):
+            if self._recheck(it):
+                return
             it.status = "Queued"
             it.error = ""
 
@@ -2987,6 +2998,8 @@ class Manager:
         if it.running:
             return
         it.done = it.total = 0
+        if self._recheck(it):
+            return
         it.status = "Queued"
         it.error = ""
 

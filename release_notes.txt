@@ -1,4 +1,9 @@
-Grabwave 2.76
+Grabwave 2.77
+
+Fixed
+- Retrying a failed album or profile link now reads the folder again and shows the real reason, instead of a bare "Unsupported URL".
+
+(2.76 notes below)
 
 Fixed
 - If a network or removable drive can't be reached when a download or recording starts, Grabwave saves to Downloads/Grabwave on this PC instead of failing, and says so on the item.
